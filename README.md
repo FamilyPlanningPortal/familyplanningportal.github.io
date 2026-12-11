@@ -1,0 +1,70 @@
+# Family Planning Portal — Babak Super Health Center
+
+FP supply inventory for the RHU/SHC and its barangay health stations.
+Static site on **GitHub Pages**, data and logins on **Supabase**.
+
+- **Admin**: encodes FP supply batches (Brand Name, Batch #, LOT #, Expiry, Quantity, Remaining), distributes stock to barangays, reviews and approves monthly reports, prints a consolidated report.
+- **Barangay Level**: confirms deliveries, fills in the monthly *Family Planning Inventory and Order Form*, submits it to Admin, prints it.
+
+## Setup
+
+### 1. Supabase
+1. Create a new project at supabase.com.
+2. Open **SQL Editor › New query**, paste all of `supabase/schema.sql`, click **Run**.
+3. **Authentication › Sign In / Providers › Email**: keep Email on. Turn **Confirm email** off if you don't want staff to confirm by email first. If you leave it on, staff must click the link in the email before they can sign in.
+4. **Authentication › URL Configuration**: set **Site URL** to your GitHub Pages address (step 3), e.g. `https://ernie1213.github.io/fp-portal/`.
+5. **Project Settings › API**: copy the **Project URL** and **anon public** key.
+
+### 2. Config
+Edit `js/config.js` and paste the two values:
+```js
+export const SUPABASE_URL = 'https://xxxx.supabase.co';
+export const SUPABASE_ANON_KEY = 'eyJ...';
+```
+The anon key is safe to publish. Row Level Security in the schema controls who sees what.
+
+### 3. GitHub Pages
+1. Create a repo (e.g. `fp-portal`) and upload all these files (keep the folders).
+2. **Settings › Pages › Build and deployment**: Source = *Deploy from a branch*, Branch = `main`, folder `/ (root)`. Save.
+3. After a minute the site is live at `https://<username>.github.io/fp-portal/`.
+
+### 4. First Admin
+1. Open the site and click **Create an account** with your own email.
+2. In Supabase **SQL Editor** run:
+   ```sql
+   update public.profiles set role = 'admin' where email = 'your-email@example.com';
+   ```
+3. Sign in. Go to **Settings** and fill in the Noted by name, then **Barangays & Accounts** to add your barangays.
+
+### 5. Barangay accounts
+Each BHS midwife creates an account on the sign-in page. They see "Waiting for approval" until you open **Barangays & Accounts**, set their Role to **Barangay Level**, choose their barangay, and click **Save**.
+
+## How the numbers work
+
+| Column | Source |
+|---|---|
+| B Beginning Balance | Ending balance (L) of the barangay's latest earlier report. On the very first report the midwife types it in. |
+| C Received · DOH Central | Deliveries from Admin, from batches with source *DOH Central*, that the barangay **confirmed** during the month |
+| D Received · Others | Same, from batches with source *Others* |
+| E / F Adjustments | Typed by the barangay |
+| G Total Available | (B+C+D+E) − F, automatic |
+| K Total Issuance | Typed by the barangay (monthly total) |
+| L Ending Balance | G − K, automatic. Can't go below zero when submitting |
+| Q Remarks | Typed by the barangay |
+
+- **Remaining** per batch = Quantity − everything distributed from it. The database blocks distributing more than what's left, and blocks sending out expired batches.
+- A submitted report is locked. Admin can **Approve** it or **Return** it with a note. A returned report can be edited and submitted again.
+- **Reorder levels** (Settings) turn on low-stock warnings for barangays.
+
+## Files
+```
+index.html          app page
+css/style.css       styles + printable form layout (A4 landscape)
+js/config.js        your Supabase URL + anon key
+js/app.js           login, menu, routing
+js/admin.js         Admin screens
+js/barangay.js      Barangay screens
+js/report.js        form logic, totals, print
+js/util.js, store.js, refs.js, supa.js   helpers
+supabase/schema.sql tables, security rules, stock checks
+```
