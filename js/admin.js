@@ -434,19 +434,29 @@ async function consolidated(view, y, m) {
 
 const DEFAULT_PW = 'Admin123@';
 
-async function createLogin(bhsName, password, barangayId) {
-  const email = usernameToEmail(bhsName);
+async function signUpUser(login, password, fullName) {
+  const email = usernameToEmail(login);
   const { data, error } = await tempClient().auth.signUp({
-    email, password, options: { data: { full_name: bhsName } },
+    email, password, options: { data: { full_name: fullName } },
   });
   if (error) throw error;
   if (!data.user || (data.user.identities && data.user.identities.length === 0)) {
-    throw new Error(`A login named "${bhsName}" already exists.`);
+    throw new Error(`An account "${login}" already exists.`);
   }
   if (!data.session) {
     throw new Error('Account was made but needs email confirmation. In Supabase › Authentication › Sign In / Providers › Email, turn OFF "Confirm email", then delete this account and create it again.');
   }
-  must(await sb.from('profiles').update({ role: 'barangay', barangay_id: barangayId, full_name: bhsName }).eq('id', data.user.id));
+  return data.user.id;
+}
+
+async function createLogin(bhsName, password, barangayId) {
+  const id = await signUpUser(bhsName, password, bhsName);
+  must(await sb.from('profiles').update({ role: 'barangay', barangay_id: barangayId, full_name: bhsName }).eq('id', id));
+}
+
+async function createAdmin(login, password, fullName) {
+  const id = await signUpUser(login, password, fullName);
+  must(await sb.from('profiles').update({ role: 'admin', barangay_id: null, full_name: fullName }).eq('id', id));
 }
 
 export async function accounts(view) {
@@ -483,7 +493,18 @@ export async function accounts(view) {
         </table></div>
       </section>
 
-      <aside class="card split-side stack">
+      <aside class="split-side stack">
+        <div class="card stack">
+        <h2>Add Admin</h2>
+        <form id="af" class="stack">
+          <label class="field">Full name<input class="input" name="full_name" required placeholder="e.g. Juana Dela Cruz"></label>
+          <label class="field">Email or username<input class="input" name="login" required placeholder="e.g. juana@gmail.com" autocomplete="off"></label>
+          <label class="field">Password<input class="input" name="password" type="text" minlength="6" required value="${DEFAULT_PW}" autocomplete="off"></label>
+          <p class="muted small">They sign in with this email or username. Default password is <b>${DEFAULT_PW}</b>.</p>
+          <button class="btn btn-primary btn-block" type="submit">Add Admin</button>
+        </form>
+        </div>
+        <div class="card stack">
         <h2>Add Barangay</h2>
         <form id="bf" class="stack">
           <label class="field">Barangay name<input class="input" name="name" required placeholder="e.g. San Antonio"></label>
@@ -498,6 +519,7 @@ export async function accounts(view) {
             ${hasLogin.has(b.id) ? '' : `<button class="btn btn-sm" data-login-b="${b.id}">Create login</button>`}
             <button class="btn btn-sm" data-edit-b="${b.id}">Edit</button>
           </div></div>`).join('') || '<p class="muted small">No barangays yet.</p>'}</div>
+        </div>
       </aside>
     </div>`;
 
@@ -539,6 +561,21 @@ export async function accounts(view) {
       accounts(view);
     };
   });
+
+  view.querySelector('#af').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target));
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true;
+    try {
+      await createAdmin(fd.login.trim(), fd.password.trim(), fd.full_name.trim());
+      toast(`Admin added. Sign in: ${fd.login.trim()} · Password: ${fd.password.trim()}`);
+      accounts(view);
+    } catch (err) {
+      toast(errMsg(err), 'bad');
+      btn.disabled = false;
+    }
+  };
 
   view.querySelector('#bf').onsubmit = async (e) => {
     e.preventDefault();

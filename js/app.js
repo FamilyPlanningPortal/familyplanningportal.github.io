@@ -79,7 +79,7 @@ function renderLogin(mode = location.hash === '#signup' ? 'signup' : 'login') {
       ${signup ? `
         <label class="field">Full name<input class="input" name="full_name" required autocomplete="name"></label>
         <label class="field">Email<input class="input" name="user" type="email" required autocomplete="email"></label>`
-      : `<label class="field">Username<input class="input" name="user" required autocomplete="username" placeholder="Your BHS name, e.g. BHS San Antonio"></label>`}
+      : `<label class="field">Username<input class="input" name="user" required autocomplete="username" placeholder="BHS name (e.g. BHS San Antonio) or email"></label>`}
       <label class="field">Password<input class="input" name="password" type="password" required minlength="6" autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
       <button class="btn btn-primary btn-block" type="submit">${signup ? 'Create Admin account' : 'Sign in'}</button>
       <p class="auth-switch">${signup ? '<a href="#" id="sw">Back to sign in</a>' : 'Forgot your password? Ask the Admin to reset it.'}</p>
