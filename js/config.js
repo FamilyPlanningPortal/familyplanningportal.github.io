@@ -1,5 +1,5 @@
-// Paste your Supabase project values here
-// (Supabase › Project Settings › API). The anon key is safe to publish:
-// Row Level Security in schema.sql protects the data.
-export const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
-export const SUPABASE_ANON_KEY = 'YOUR-ANON-KEY';
+// Supabase project values (Supabase › Project Settings › API).
+// The publishable key is safe to publish: Row Level Security in
+// supabase/schema.sql protects the data.
+export const SUPABASE_URL = 'https://fhnencsvxuknbccxmppg.supabase.co';
+export const SUPABASE_ANON_KEY = 'sb_publishable_pvMsOhN4blDDANLP1HAB-w_O0vPXMSg';
