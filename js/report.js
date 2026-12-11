@@ -185,11 +185,11 @@ export function paperHTML(o) {
     return `<tr>
       <td class="pf-com">${esc(label)}</td>
       ${cell(i, 'beginning', line.beginning, 'red')}
-      ${shc ? `<td>${num(line.received_doh)}</td><td>${num(line.received_others)}</td>` : `<td>${received(line)}</td>`}
+      ${shc ? `<td class="rcv">${num(line.received_doh)}</td><td class="rcv">${num(line.received_others)}</td>` : `<td class="rcv">${received(line)}</td>`}
       ${cell(i, 'adj_plus', line.adj_plus)}${cell(i, 'adj_minus', line.adj_minus)}
-      <td class="red" id="g-${i}">${G}</td>
+      <td class="red tot" id="g-${i}">${G}</td>
       ${cell(i, 'issuance', line.issuance)}
-      <td class="red${L < 0 ? ' neg' : low ? ' low' : ''}" id="l-${i}">${L}</td>
+      <td class="red end${L < 0 ? ' neg' : low ? ' low' : ''}" id="l-${i}">${L}</td>
       ${cell(i, 'remarks', line.remarks, 'pf-rem')}
     </tr>`;
   }).join('');

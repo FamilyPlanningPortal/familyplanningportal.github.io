@@ -140,7 +140,8 @@ code { background: var(--head); padding: 2px 6px; border-radius: 6px; }
 .notice-bad { background: #FEF2F2; }
 .notice a { font-weight: 600; white-space: nowrap; }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--ink-2); align-items: center; }
-.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.legend > span.muted { display: inline; }
 .sw { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
 .sw-fill { background: #DDF3C9; border: 1px solid #9ACD7A; }
 .sw-auto { background: var(--auto); border: 1px solid #D5DEDA; }
@@ -230,6 +231,28 @@ code { background: var(--head); padding: 2px 6px; border-radius: 6px; }
 .pf-sign td:first-child { text-align: right; white-space: nowrap; }
 .pf-sign .pf-line { text-align: left; }
 .pf-name { font-weight: 700; font-size: 15px; }
+
+/* On screen the form table gets the portal look; the PDF stays the official form. */
+.paper .pf { font-family: Inter, system-ui, sans-serif; color: var(--ink); }
+.paper .pf-table { border-collapse: separate; border-spacing: 0; border: 1px solid #CBD8D3; border-radius: 12px; overflow: clip; }
+.paper .pf-table th, .paper .pf-table td { border: 0; border-right: 1px solid #E1E8E5; border-bottom: 1px solid #E1E8E5; padding: 10px 8px; }
+.paper .pf-table th:last-child, .paper .pf-table td:last-child { border-right: 0; }
+.paper .pf-table tbody tr:last-child td { border-bottom: 0; }
+.paper .pf-table thead th { background: var(--side); color: #E6F2EF; font-size: 11px; font-weight: 600; border-color: rgba(255, 255, 255, .14); vertical-align: middle; }
+.paper .pf-table thead .red { color: #E6F2EF; font-weight: 600; }
+.paper .pf-table td { color: var(--ink); }
+.paper .pf-table td.pf-com { font-weight: 600; }
+.paper .pf-table td.red { color: var(--ink); font-weight: 400; background: var(--auto); }
+.paper .pf-table td.rcv { background: var(--auto); }
+.paper .pf-table td.tot { font-weight: 700; }
+.paper .pf-table td.end { font-weight: 700; color: var(--primary); }
+.paper .pf-table td.end.low { background: var(--warn-bg); color: var(--warn); }
+.paper .pf-table td.end.neg { background: var(--bad-bg); color: var(--bad); }
+.paper .pf-table td.in { background: #ECFDF5; }
+.paper .pf-in { border-color: var(--fill-line); border-radius: 6px; font-weight: 600; }
+.paper .pf-table tfoot td, .paper .pf-table tfoot td.red { background: var(--mint); color: var(--side); font-weight: 700; border-bottom: 0; border-top: 2px solid var(--side); }
+.paper .pf-missing td { color: var(--ink-3); background: #FAFBFB; }
+.paper .pf-missing .pf-rem { color: var(--warn); }
 
 #print-area { display: none; }
 @media print {
