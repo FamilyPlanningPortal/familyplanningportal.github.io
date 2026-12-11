@@ -43,14 +43,15 @@ Each BHS midwife creates an account on the sign-in page. They see "Waiting for a
 
 | Column | Source |
 |---|---|
-| B Beginning Balance | Ending balance (L) of the barangay's latest earlier report. On the very first report the midwife types it in. |
-| C Received · DOH Central | Deliveries from Admin, from batches with source *DOH Central*, that the barangay **confirmed** during the month |
-| D Received · Others | Same, from batches with source *Others* |
-| E / F Adjustments | Typed by the barangay |
-| G Total Available | (B+C+D+E) − F, automatic |
-| K Total Issuance | Typed by the barangay (monthly total) |
-| L Ending Balance | G − K, automatic. Can't go below zero when submitting |
-| Q Remarks | Typed by the barangay |
+| Beginning Balance | Ending Balance of the barangay's latest earlier report. On the very first report the midwife types it in. |
+| Received from Babak Super Health Center | Deliveries from Admin that the barangay **confirmed** during the month |
+| Adjustment: Additional / Pullout | Typed by the barangay |
+| Total Available | Beginning + Received + Additional − Pullout, automatic |
+| Total Issuance | Typed by the barangay (monthly total) |
+| Ending Balance | Total Available − Total Issuance, automatic. Can't go below zero when submitting |
+| Remarks | Typed by the barangay |
+
+Admin encodes each batch with its source (DOH or Others). Barangays only see stock as received from Babak Super Health Center.
 
 - **Remaining** per batch = Quantity − everything distributed from it. The database blocks distributing more than what's left, and blocks sending out expired batches.
 - A submitted report is locked. Admin can **Approve** it or **Return** it with a note. A returned report can be edited and submitted again.

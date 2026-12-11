@@ -5,12 +5,15 @@ import { esc, num, fmtNum, monthBounds, MONTHS, fmtLongDate, must } from './util
 
 export const commodityLabel = (c) => `${c.name} (${c.unit})`;
 
-/** G = (B+C+D+E)−F, L = G−K */
+/** Total Available = Beginning + Received + Additional − Pullout; Ending = Total Available − Issuance */
 export function totals(l) {
   const G = num(l.beginning) + num(l.received_doh) + num(l.received_others) + num(l.adj_plus) - num(l.adj_minus);
   return { G, L: G - num(l.issuance) };
 }
 const ending = (l) => totals(l).L;
+/** Older reports may have stock split in two columns; show it as one. */
+export const received = (l) => num(l.received_doh) + num(l.received_others);
+const fromLabel = () => 'Received from ' + (state.settings?.facility_name || 'RHU / SHC');
 
 /**
  * Loads (or prepares) a barangay's report for a month.
@@ -40,8 +43,7 @@ export async function loadReport(barangayId, y, m) {
   for (const d of received) {
     const k = d.batch.commodity_id;
     recv[k] = recv[k] || { doh: 0, oth: 0 };
-    if (d.batch.source === 'DOH Central') recv[k].doh += d.quantity;
-    else recv[k].oth += d.quantity;
+    recv[k].doh += d.quantity; // all stock received from the RHU/SHC
   }
   const saved = Object.fromEntries((report?.report_lines || []).map((l) => [l.commodity_id, l]));
   const prevL = Object.fromEntries((prevRep?.report_lines || []).map((l) => [l.commodity_id, l]));
@@ -57,7 +59,7 @@ export async function loadReport(barangayId, y, m) {
         commodity_id: c.id,
         beginning: prevRep ? (prevL[c.id] ? ending(prevL[c.id]) : 0) : num(s.beginning),
         received_doh: recv[c.id]?.doh || 0,
-        received_others: recv[c.id]?.oth || 0,
+        received_others: 0,
         adj_plus: num(s.adj_plus),
         adj_minus: num(s.adj_minus),
         issuance: num(s.issuance),
@@ -107,7 +109,7 @@ export function validateRows(rows) {
   const problems = [];
   for (const { c, line } of rows) {
     const { G, L } = totals(line);
-    if (G < 0) problems.push(`${c.name}: Adjustment (−) is more than the stock available.`);
+    if (G < 0) problems.push(`${c.name}: Pullout is more than the stock available.`);
     else if (L < 0) problems.push(`${c.name}: Issuance (${num(line.issuance)}) is more than Total Available (${G}).`);
   }
   return problems;
@@ -129,7 +131,7 @@ export function reportTableHTML(rows, { editable, firstReport }) {
     return `<tr>
       <th scope="row">${esc(commodityLabel(c))}</th>
       ${editable && firstReport ? inp('beginning') : auto(line.beginning)}
-      ${auto(line.received_doh)}${auto(line.received_others)}
+      ${auto(received(line))}
       ${inp('adj_plus')}${inp('adj_minus')}
       <td class="auto strong" id="g-${i}">${fmtNum(G)}</td>
       ${inp('issuance')}
@@ -140,18 +142,17 @@ export function reportTableHTML(rows, { editable, firstReport }) {
 
   return `<div class="table-scroll"><table class="rt">
     <thead><tr>
-      <th scope="col" style="width:16%;text-align:left">A<br>Commodity</th>
-      <th scope="col" style="width:9%">B<br>Beginning Balance</th>
-      <th scope="col" style="width:8%">C<br>Received · DOH Central</th>
-      <th scope="col" style="width:8%">D<br>Received · Others</th>
-      <th scope="col" style="width:8%">E<br>Adjustment (+)</th>
-      <th scope="col" style="width:8%">F<br>Adjustment (−)</th>
-      <th scope="col" style="width:9%">G<br>Total Available (B+C+D+E)−F</th>
-      <th scope="col" style="width:9%">K<br>Total Issuance to BHS / Clinics</th>
-      <th scope="col" style="width:9%">L<br>Ending Balance (G−K)</th>
-      <th scope="col" style="width:16%">Q<br>Remarks</th>
+      <th scope="col" style="width:17%;text-align:left">Commodity</th>
+      <th scope="col" style="width:9%">Beginning Balance</th>
+      <th scope="col" style="width:11%">${esc(fromLabel())}</th>
+      <th scope="col" style="width:9%">Adjustment: Additional</th>
+      <th scope="col" style="width:9%">Adjustment: Pullout</th>
+      <th scope="col" style="width:9%">Total Available</th>
+      <th scope="col" style="width:9%">Total Issuance</th>
+      <th scope="col" style="width:9%">Ending Balance</th>
+      <th scope="col" style="width:18%">Remarks</th>
     </tr></thead>
-    <tbody>${body || '<tr><td colspan="10" class="muted">No commodities.</td></tr>'}</tbody>
+    <tbody>${body || '<tr><td colspan="9" class="muted">No commodities.</td></tr>'}</tbody>
   </table></div>`;
 }
 
@@ -184,7 +185,7 @@ export function printForm({ facility, y, m, dateAccomplished, rows, prepared, no
     return `<tr>
       <td class="pf-com">${esc(commodityLabel(c))}</td>
       <td class="red">${num(line.beginning)}</td>
-      <td>${num(line.received_doh)}</td><td>${num(line.received_others)}</td>
+      <td>${received(line)}</td>
       <td>${num(line.adj_plus)}</td><td>${num(line.adj_minus)}</td>
       <td class="red">${G}</td><td>${num(line.issuance)}</td>
       <td class="red">${L}</td><td class="pf-rem">${esc(line.remarks || '')}</td>
@@ -213,18 +214,17 @@ export function printForm({ facility, y, m, dateAccomplished, rows, prepared, no
       </table>
       <table class="pf-table">
         <thead>
-          <tr class="letters"><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th><th>K</th><th>L</th><th>Q</th></tr>
           <tr>
             <th rowspan="2">Commodity</th>
             <th rowspan="2" class="red">Stock Available/ Beginning Balance</th>
-            <th colspan="2">Quantity Received</th>
+            <th rowspan="2">Quantity Received from ${esc(s.facility_name)}</th>
             <th colspan="2">Adjustments</th>
-            <th rowspan="2" class="red">Total Available (B+C+D+E)-F</th>
-            <th rowspan="2">TOTAL ISSUANCE to BHS/ Clinics</th>
-            <th rowspan="2" class="red">Stocks on Hand/ Ending Balance (G-K)</th>
-            <th rowspan="2">REMARKS</th>
+            <th rowspan="2" class="red">Total Available</th>
+            <th rowspan="2">Total Issuance</th>
+            <th rowspan="2" class="red">Stocks on Hand/ Ending Balance</th>
+            <th rowspan="2">Remarks</th>
           </tr>
-          <tr><th>DOH Central</th><th>Others</th><th>Addition (+)</th><th>Subtraction (-)</th></tr>
+          <tr><th>Additional</th><th>Pullout</th></tr>
         </thead>
         <tbody>${body}</tbody>
       </table>

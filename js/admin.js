@@ -131,7 +131,7 @@ export async function inventory(view, params) {
             <label class="field">Quantity<input class="input" type="number" min="1" name="quantity" required value="${esc(f.quantity || '')}"></label>
           </div>
           <fieldset class="field seg"><legend>Source</legend>
-            <label><input type="radio" name="source" value="DOH Central" ${f.source === 'DOH Central' ? 'checked' : ''}><span>DOH Central</span></label>
+            <label><input type="radio" name="source" value="DOH Central" ${f.source === 'DOH Central' ? 'checked' : ''}><span>DOH</span></label>
             <label><input type="radio" name="source" value="Others" ${f.source === 'Others' ? 'checked' : ''}><span>Others</span></label>
           </fieldset>
           <label class="field">Date Received<input class="input" type="date" name="date_received" required value="${esc(f.date_received || '')}"></label>
@@ -267,7 +267,7 @@ export async function distribute(view) {
       const st = expiryInfo(b.expiry_date);
       return `<label class="pick"><input type="radio" name="batch_id" value="${b.id}" data-max="${b.remaining}" ${i === 0 ? 'checked' : ''} required>
         <span><b>${esc(b.brand_name)}</b> · LOT ${esc(b.lot_no)} · Batch ${esc(b.batch_no)}<br>
-        <span class="small">Exp ${fmtDate(b.expiry_date)} ${st.key === 'soon' ? chip('soon', 'warn') : ''} · <b>${fmtNum(b.remaining)}</b> ${esc(b.unit)} left · ${esc(b.source)}</span></span></label>`;
+        <span class="small">Exp ${fmtDate(b.expiry_date)} ${st.key === 'soon' ? chip('soon', 'warn') : ''} · <b>${fmtNum(b.remaining)}</b> ${esc(b.unit)} left · ${esc(b.source === 'DOH Central' ? 'DOH' : b.source)}</span></span></label>`;
     }).join('') : '<p class="muted small">No usable stock for this commodity. Encode a batch in Supply Inventory.</p>';
     setMax();
     view.querySelectorAll('[name=batch_id]').forEach((r) => { r.onchange = setMax; });

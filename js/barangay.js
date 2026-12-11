@@ -136,9 +136,9 @@ export async function report(view, params) {
       <span><i class="sw sw-fill"></i>You fill in</span>
       <span><i class="sw sw-auto"></i>Auto-computed</span>
       <span class="muted">${data.firstReport
-        ? 'First report: enter your current stock as Beginning Balance (B).'
-        : `B = ending balance of your ${MONTHS[data.prevRep.month - 1]} ${data.prevRep.year} report.`}
-        C and D come from deliveries you confirmed this month.</span>
+        ? 'First report: enter your current stock as the Beginning Balance.'
+        : `Beginning Balance = Ending Balance of your ${MONTHS[data.prevRep.month - 1]} ${data.prevRep.year} report.`}
+        “Received” comes from deliveries you confirmed this month.</span>
     </div>` : ''}
 
     <div id="tbl">${reportTableHTML(data.rows, data)}</div>
@@ -218,14 +218,14 @@ export async function stock(view) {
   view.innerHTML = `
     ${header('Stock Received', 'Stock Received from Admin',
       pendingCount ? chip(`${pendingCount} waiting for confirmation`, 'warn') : '')}
-    <div class="notice notice-info"><div>Confirm a delivery when it arrives. Confirmed stock goes into that month's report: DOH Central → column C, Others → column D.</div></div>
+    <div class="notice notice-info"><div>Confirm a delivery when it arrives. Confirmed stock goes into that month's report under <b>Received from ${esc(state.settings.facility_name)}</b>.</div></div>
     <div class="table-scroll"><table class="t">
       <thead><tr>
         <th scope="col" style="width:11%">Date Sent</th><th scope="col" style="width:14%">Commodity</th>
         <th scope="col" style="width:12%">Brand</th><th scope="col" style="width:9%">Batch #</th>
         <th scope="col" style="width:9%">LOT #</th><th scope="col" style="width:11%">Expiry</th>
-        <th scope="col" style="width:9%">Quantity</th><th scope="col" style="width:10%">Source</th>
-        <th scope="col" style="width:15%">Status</th>
+        <th scope="col" style="width:11%">Quantity</th>
+        <th scope="col" style="width:18%">Status</th>
       </tr></thead>
       <tbody>
         ${rows.map((r) => `<tr>
@@ -234,11 +234,10 @@ export async function stock(view) {
           <td>${esc(r.batch?.brand_name)}</td><td>${esc(r.batch?.batch_no)}</td><td>${esc(r.batch?.lot_no)}</td>
           <td>${fmtDate(r.batch?.expiry_date)}</td>
           <td class="strong">${fmtNum(r.quantity)} ${esc(r.batch?.commodity?.unit)}</td>
-          <td>${esc(r.batch?.source)}</td>
           <td>${r.status === 'pending'
             ? `<button class="btn btn-primary btn-sm" data-confirm="${r.id}">Confirm</button>`
             : chip('Received ' + fmtDate(r.received_at), 'ok')}</td>
-        </tr>`).join('') || '<tr><td colspan="9" class="muted">No deliveries yet.</td></tr>'}
+        </tr>`).join('') || '<tr><td colspan="8" class="muted">No deliveries yet.</td></tr>'}
       </tbody>
     </table></div>`;
 
