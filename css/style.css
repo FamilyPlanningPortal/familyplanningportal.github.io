@@ -261,7 +261,12 @@ code { background: var(--head); padding: 2px 6px; border-radius: 6px; }
   #app, #toast, .modal-wrap { display: none !important; }
   #print-area { display: block; }
   .pf { font-size: 11pt; }
-  .pf-table td.neg, .pf-table td.low, .pf-table tfoot td { background: none; }
+  #print-area, #print-area * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #print-area .paper { border: 0; border-radius: 0; padding: 0; overflow: visible; }
+  #print-area .paper .pf { min-width: 0; font-size: 12px; }
+  #print-area .paper .pf-table th, #print-area .paper .pf-table td { padding: 7px 6px; font-size: 11.5px; }
+  #print-area .paper .pf-table thead th { font-size: 10.5px; }
+  #print-area .pf-table tr { break-inside: avoid; }
 }
 
 .pill { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid #CBD8D3; background: #fff; color: var(--ink); font-size: 13px; text-decoration: none; }

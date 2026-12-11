@@ -273,9 +273,10 @@ export function bindPaper(root, rows) {
   });
 }
 
-/** Prints exactly the same form that is shown on screen. */
+/** Prints exactly the same styled form that is shown on screen. */
 export function printForm(o) {
-  document.getElementById('print-area').innerHTML = paperHTML({ ...o, fields: [], editHeader: false });
+  document.getElementById('print-area').innerHTML =
+    `<div class="paper">${paperHTML({ ...o, fields: [], editHeader: false })}</div>`;
   window.print();
 }
 
