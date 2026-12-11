@@ -430,6 +430,55 @@ async function consolidated(view, y, m) {
   view.querySelector('#print').onclick = () => printForm(form);
 }
 
+/* ---------------- Report by Commodity ---------------- */
+
+export async function byCommodity(view, params) {
+  const now = currentMonth();
+  const y = num(params.y) || now.y;
+  const m = num(params.m) || now.m;
+  const cid = num(params.c) || state.commodities[0]?.id;
+  const com = state.allCommodities.find((c) => c.id === cid);
+
+  const reps = must(await sb.from('monthly_reports')
+    .select('barangay_id, status, report_lines(*)')
+    .eq('year', y).eq('month', m).in('status', ['submitted', 'approved']));
+  const byB = Object.fromEntries(reps.map((r) => [r.barangay_id, r]));
+  const zero = () => ({ beginning: 0, received_doh: 0, received_others: 0, adj_plus: 0, adj_minus: 0, issuance: 0, remarks: '' });
+  const total = zero();
+  let count = 0;
+  const rows = state.barangays.map((b) => {
+    const r = byB[b.id];
+    if (!r) return { b, missing: true, line: zero() };
+    const line = r.report_lines.find((l) => l.commodity_id === cid) || zero();
+    count += 1;
+    for (const k of ['beginning', 'received_doh', 'received_others', 'adj_plus', 'adj_minus', 'issuance']) total[k] += num(line[k]);
+    return { b, c: com, line };
+  });
+  total.remarks = `${count} of ${state.barangays.length} barangays`;
+
+  const form = {
+    mode: 'brgy', firstCol: 'Barangay', rowLabel: (row) => row.b.facility_name,
+    commodity: com ? commodityLabel(com) : '', facility: state.settings.facility_name,
+    y, m, dateAccomplished: todayISO(), rows, total,
+    prepared: { name: state.profile.full_name, contact: '', email: isUsernameEmail(state.profile.email) ? '' : state.profile.email },
+    noted: notedBy(),
+  };
+
+  view.innerHTML = `
+    ${header('Report by Commodity', 'Report by Commodity', `
+      ${monthPicker(y, m, 'rc')}
+      <button class="btn btn-primary" id="print">Print / PDF</button>`)}
+    <div class="row gap-sm wrap" role="group" aria-label="Commodity">
+      <span class="label" style="margin:0 6px 0 0">Commodity</span>
+      ${state.commodities.map((c) => `<a class="pill ${c.id === cid ? 'on' : ''}" href="#commodity?y=${y}&m=${m}&c=${c.id}">${esc(c.name)}</a>`).join('')}
+    </div>
+    <p class="muted small">Only submitted and approved barangay reports are counted.</p>
+    <div class="paper">${paperHTML({ ...form, fields: [], editHeader: false })}</div>`;
+
+  bindMonthPicker(view, 'rc', (yy, mm) => go('commodity', { y: yy, m: mm, c: cid }));
+  view.querySelector('#print').onclick = () => printForm(form);
+}
+
 /* ---------------- Barangays & Accounts ---------------- */
 
 const DEFAULT_PW = 'Admin123@';

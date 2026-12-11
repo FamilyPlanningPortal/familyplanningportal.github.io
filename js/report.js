@@ -173,11 +173,17 @@ export function paperHTML(o) {
     const t = f === 'remarks' ? 'text' : 'number';
     return `<td class="in ${cls}"><input class="pf-in" data-i="${i}" data-f="${f}" type="${t}" ${t === 'number' ? 'min="0" inputmode="numeric"' : ''} value="${esc(f === 'remarks' ? v || '' : num(v))}" aria-label="${f}"></td>`;
   };
-  const body = o.rows.map(({ c, line }, i) => {
+  const body = o.rows.map((row, i) => {
+    const { c, line } = row;
+    const label = o.rowLabel ? o.rowLabel(row) : commodityLabel(c);
+    if (row.missing) {
+      return `<tr class="pf-missing"><td class="pf-com">${esc(label)}</td>
+        ${'<td>—</td>'.repeat(shc ? 8 : 7)}<td class="pf-rem">No report yet</td></tr>`;
+    }
     const { G, L } = totals(line);
-    const low = c.reorder_level != null && L <= c.reorder_level;
+    const low = c && c.reorder_level != null && L <= c.reorder_level;
     return `<tr>
-      <td class="pf-com">${esc(commodityLabel(c))}</td>
+      <td class="pf-com">${esc(label)}</td>
       ${cell(i, 'beginning', line.beginning, 'red')}
       ${shc ? `<td>${num(line.received_doh)}</td><td>${num(line.received_others)}</td>` : `<td>${received(line)}</td>`}
       ${cell(i, 'adj_plus', line.adj_plus)}${cell(i, 'adj_minus', line.adj_minus)}
@@ -187,6 +193,18 @@ export function paperHTML(o) {
       ${cell(i, 'remarks', line.remarks, 'pf-rem')}
     </tr>`;
   }).join('');
+
+  let foot = '';
+  if (o.total) {
+    const t = o.total;
+    const { G, L } = totals(t);
+    foot = `<tfoot><tr>
+      <td class="pf-com">TOTAL</td><td class="red">${num(t.beginning)}</td>
+      ${shc ? `<td>${num(t.received_doh)}</td><td>${num(t.received_others)}</td>` : `<td>${received(t)}</td>`}
+      <td>${num(t.adj_plus)}</td><td>${num(t.adj_minus)}</td><td class="red">${G}</td>
+      <td>${num(t.issuance)}</td><td class="red">${L}</td><td class="pf-rem">${esc(t.remarks || '')}</td>
+    </tr></tfoot>`;
+  }
 
   const inp = (id, v, ph = '') => `<input class="pf-line" id="${id}" value="${esc(v || '')}" placeholder="${esc(ph)}">`;
   const sign = (title, p, edit) => `
@@ -207,6 +225,7 @@ export function paperHTML(o) {
         <tr><td>PROVINCE</td><td>${up(s.province)}</td></tr>
         <tr><td>NAME OF FACILITY (RHU/MHC/CHO)</td><td>${up(o.facility)}</td></tr>
         <tr><td>MONTH &amp; YEAR COVERED</td><td>${up(MONTHS[o.m - 1])} ${o.y}</td></tr>
+        ${o.commodity ? `<tr><td>COMMODITY</td><td>${up(o.commodity)}</td></tr>` : ''}
         <tr><td>DATE ACCOMPLISHED:</td><td>${o.editHeader
           ? `<input class="pf-line" type="date" id="dateAcc" value="${esc(o.dateAccomplished || '')}">`
           : up(fmtLongDate(o.dateAccomplished))}</td></tr>
@@ -214,7 +233,7 @@ export function paperHTML(o) {
       <table class="pf-table">
         <thead>
           <tr>
-            <th rowspan="2" style="width:15%">Commodity</th>
+            <th rowspan="2" style="width:15%">${esc(o.firstCol || 'Commodity')}</th>
             <th rowspan="2" class="red" style="width:10%">Stock Available/ Beginning Balance</th>
             ${shc ? '<th colspan="2">Quantity Received</th>'
               : `<th rowspan="2" style="width:13%">Quantity Received from ${esc(s.facility_name)}</th>`}
@@ -226,7 +245,7 @@ export function paperHTML(o) {
           </tr>
           <tr>${shc ? '<th style="width:8%">DOH Central</th><th style="width:7%">Others</th>' : ''}<th style="width:8%">Additional</th><th style="width:7%">Pullout</th></tr>
         </thead>
-        <tbody>${body}</tbody>
+        <tbody>${body}</tbody>${foot}
       </table>
       <div class="pf-signs">
         ${sign('PREPARED BY:', o.prepared || {}, o.editHeader)}

@@ -59,6 +59,7 @@ Admin encodes each batch with its source (DOH or Others). Barangays only see sto
 - **Remaining** per batch = Quantity − everything distributed from it. The database blocks distributing more than what's left, and blocks sending out expired batches.
 - Barangays can delete their own draft or returned report; Admin can delete any report.
 - The **Consolidated Report** is the SHC's own form: Received (DOH Central / Others) = batches encoded that month, Total Issuance = stock sent to barangays that month.
+- **Report by Commodity** (Admin): pick a commodity and month; one row per barangay plus a TOTAL row, from submitted and approved reports only.
 - A submitted report is locked. Admin can **Approve** it or **Return** it with a note. A returned report can be edited and submitted again.
 - **Reorder levels** (Settings) turn on low-stock warnings for barangays.
 

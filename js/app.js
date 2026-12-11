@@ -12,6 +12,7 @@ const ADMIN_ROUTES = [
   ['inventory', 'Supply Inventory', A.inventory],
   ['distribute', 'Distribute to Barangay', A.distribute],
   ['reports', 'Barangay Reports', A.reports],
+  ['commodity', 'Report by Commodity', A.byCommodity],
   ['accounts', 'Barangays & Accounts', A.accounts],
   ['settings', 'Settings', A.settings],
 ];
