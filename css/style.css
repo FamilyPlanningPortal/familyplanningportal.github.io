@@ -173,6 +173,12 @@ code { background: var(--head); padding: 2px 6px; border-radius: 6px; }
 .auth-card { width: 100%; max-width: 400px; background: #fff; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 12px 40px rgba(15, 61, 54, .18); }
 .auth-card h1 { font-size: 22px; margin: 6px 0 0; }
 .auth-card p { margin: 0; }
+.credit { font-size: 11.5px; line-height: 1.5; color: var(--ink-3); text-align: center; margin-top: 14px; }
+.credit b { font-weight: 600; color: var(--ink-2); }
+.side .credit { color: #9FC9BF; margin-top: 10px; }
+.side .credit b { color: #E6F2EF; }
+.auth .credit { color: #4A5C55; }
+.auth { flex-direction: column; }
 .auth-switch { font-size: 13px; color: var(--ink-2); text-align: center; }
 
 /* Modal + toast */

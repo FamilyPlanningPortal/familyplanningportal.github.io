@@ -23,6 +23,7 @@ const BRGY_ROUTES = [
   ['history', 'Report History', B.history],
 ];
 
+const CREDIT = '<div class="credit">Developed by <b>Ernie Jhun Tundaan</b><br>© 2026 Family Planning Portal</div>';
 const LOGO = '<img class="logo" src="assets/logo.svg" alt="" width="40" height="40">';
 
 function parseHash() {
@@ -85,6 +86,7 @@ function renderLogin(mode = location.hash === '#signup' ? 'signup' : 'login') {
       <button class="btn btn-primary btn-block" type="submit">${signup ? 'Create Admin account' : 'Sign in'}</button>
       <p class="auth-switch">${signup ? '<a href="#" id="sw">Back to sign in</a>' : 'Forgot your password? Ask the Admin to reset it.'}</p>
     </form>
+    ${CREDIT}
   </div>`;
   const sw = app.querySelector('#sw');
   if (sw) sw.onclick = (e) => { e.preventDefault(); history.replaceState(null, '', location.pathname); renderLogin('login'); };
@@ -140,6 +142,7 @@ function renderShell() {
         <div class="me-role">${isAdmin ? 'Admin' : 'Barangay Level · ' + esc(state.profile.barangay?.name || '')}</div>
         <button class="btn-link" id="chpw">Change password</button> · <button class="btn-link" id="logout">Sign out</button>
       </div>
+      ${CREDIT}
     </nav>
     <main id="view" class="main"></main>
   </div>`;
