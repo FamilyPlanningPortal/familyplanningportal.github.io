@@ -7,8 +7,9 @@ import {
   toast, errMsg, confirmBox, promptBox, monthPicker, bindMonthPicker, must,
 } from './util.js';
 import {
-  loadReport, reportTableHTML, printForm, notedBy, commodityLabel,
+  loadReport, loadShcReport, paperHTML, bindPaper, printForm, notedBy, commodityLabel,
 } from './report.js';
+import { tempClient, usernameToEmail, isUsernameEmail } from './supa.js';
 
 const header = (crumb, title, right = '') => `
   <header class="page-head">
@@ -348,6 +349,11 @@ async function reportDetail(view, y, m, barangayId) {
   const brgy = state.barangays.find((b) => b.id === barangayId);
   const data = await loadReport(barangayId, y, m);
   const rep = data.report;
+  const form = rep ? {
+    mode: 'brgy', facility: brgy?.facility_name || '', y, m, dateAccomplished: rep.date_accomplished, rows: data.rows,
+    prepared: { name: rep.prepared_by_name, contact: rep.prepared_by_contact, email: rep.prepared_by_email },
+    noted: notedBy(),
+  } : null;
 
   view.innerHTML = `
     ${header('Barangay Reports', `${brgy?.name || 'Barangay'} · ${MONTHS[m - 1]} ${y}`, `
@@ -357,22 +363,21 @@ async function reportDetail(view, y, m, barangayId) {
       ${rep?.status === 'submitted' ? '<button class="btn btn-primary" id="appr">Approve</button>' : ''}`)}
     ${!rep ? `<div class="alert alert-info">${esc(brgy?.name || 'This barangay')} has not started its ${MONTHS[m - 1]} report yet.</div>` : `
       <div class="row gap wrap">${statusChip(rep.status)}
-        <span class="muted small">Date accomplished: ${fmtDate(rep.date_accomplished)} · Submitted: ${fmtDate(rep.submitted_at)}</span></div>
+        <span class="muted small">Submitted: ${fmtDate(rep.submitted_at)}</span></div>
       ${rep.admin_note ? `<div class="alert alert-info">Your note: “${esc(rep.admin_note)}”</div>` : ''}
-      ${['draft', 'returned'].includes(rep.status) ? '<div class="alert alert-info">This report is still being worked on by the barangay. Figures below are live.</div>' : ''}
-      ${reportTableHTML(data.rows, { editable: false })}
-      <section class="grid-2">
-        <div class="card stack"><div class="label">Prepared by</div><div class="val big">${esc(rep.prepared_by_name || '—')}</div>
-          <div class="muted small">Contact: ${esc(rep.prepared_by_contact || '—')} · Email: ${esc(rep.prepared_by_email || '—')}</div></div>
-        <div class="card stack"><div class="label">Noted by</div><div class="val big">${esc(state.settings.noted_by_name || '—')}</div></div>
-      </section>`}`;
+      ${['draft', 'returned'].includes(rep.status) ? '<div class="alert alert-info">The barangay is still working on this report. Figures below are live.</div>' : ''}
+      <div class="paper">${paperHTML({ ...form, fields: [], editHeader: false })}</div>
+      <div class="row gap wrap actions"><button class="btn btn-danger-outline" id="del">Delete Report</button></div>`}`;
 
   if (!rep) return;
-  view.querySelector('#print').onclick = () => printForm({
-    facility: brgy?.facility_name || '', y, m, dateAccomplished: rep.date_accomplished, rows: data.rows,
-    prepared: { name: rep.prepared_by_name, contact: rep.prepared_by_contact, email: rep.prepared_by_email },
-    noted: notedBy(),
-  });
+  view.querySelector('#print').onclick = () => printForm(form);
+  view.querySelector('#del').onclick = async () => {
+    if (!await confirmBox(`Delete ${brgy?.name || 'this barangay'}'s ${MONTHS[m - 1]} ${y} report? This cannot be undone.`, 'Delete Report', true)) return;
+    const { error } = await sb.from('monthly_reports').delete().eq('id', rep.id);
+    if (error) return toast(errMsg(error), 'bad');
+    toast('Report deleted.');
+    go('reports', { y, m });
+  };
   const setStatus = async (status, note) => {
     const patch = { status, reviewed_at: new Date().toISOString() };
     if (note !== undefined) patch.admin_note = note;
@@ -394,78 +399,95 @@ async function reportDetail(view, y, m, barangayId) {
 }
 
 async function consolidated(view, y, m) {
-  const reps = must(await sb.from('monthly_reports').select('barangay_id, status, report_lines(*)')
-    .eq('year', y).eq('month', m).in('status', ['submitted', 'approved']));
-  const sum = {};
-  for (const r of reps) {
-    for (const l of r.report_lines) {
-      const s = sum[l.commodity_id] || (sum[l.commodity_id] = {
-        commodity_id: l.commodity_id, beginning: 0, received_doh: 0, received_others: 0,
-        adj_plus: 0, adj_minus: 0, issuance: 0, remarks: '',
-      });
-      for (const k of ['beginning', 'received_doh', 'received_others', 'adj_plus', 'adj_minus', 'issuance']) s[k] += num(l[k]);
-    }
-  }
-  const rows = state.allCommodities.filter((c) => c.active || sum[c.id])
-    .map((c) => ({ c, line: sum[c.id] || { beginning: 0, received_doh: 0, received_others: 0, adj_plus: 0, adj_minus: 0, issuance: 0, remarks: '' } }));
-  const missing = state.barangays.filter((b) => !reps.some((r) => r.barangay_id === b.id));
+  const rows = await loadShcReport(y, m);
+  const s = state.settings;
+  const form = {
+    mode: 'shc', facility: s.facility_name, y, m, dateAccomplished: todayISO(), rows,
+    prepared: { name: state.profile.full_name, contact: '', email: isUsernameEmail(state.profile.email) ? '' : state.profile.email },
+    noted: notedBy(),
+  };
 
   view.innerHTML = `
     ${header('Barangay Reports', `Consolidated · ${MONTHS[m - 1]} ${y}`, `
       <a class="btn" href="#reports?y=${y}&m=${m}">← Back</a>
       <button class="btn btn-primary" id="print">Print / PDF</button>`)}
-    <p class="muted">Totals of ${reps.length} submitted or approved barangay report${reps.length === 1 ? '' : 's'}.</p>
-    ${missing.length ? `<div class="alert alert-info">Not included yet: ${missing.map((b) => esc(b.name)).join(', ')}.</div>` : ''}
-    ${reportTableHTML(rows, { editable: false })}`;
+    <div class="legend">
+      <span><i class="sw sw-fill"></i>You may type before printing (not saved)</span>
+      <span class="muted">Received = batches encoded in Supply Inventory this month (DOH Central / Others).
+        Total Issuance = stock sent to barangays this month. Beginning = stock on hand at the SHC on the 1st.</span>
+    </div>
+    <div class="paper" id="tbl">${paperHTML({ ...form, fields: ['adj_plus', 'adj_minus', 'remarks'], editHeader: false })}</div>`;
 
-  view.querySelector('#print').onclick = () => printForm({
-    facility: state.settings.facility_name, y, m, dateAccomplished: todayISO(), rows,
-    prepared: { name: state.profile.full_name, contact: '', email: state.profile.email },
-    noted: notedBy(),
-  });
+  bindPaper(view.querySelector('#tbl'), rows);
+  view.querySelector('#print').onclick = () => printForm(form);
 }
 
 /* ---------------- Barangays & Accounts ---------------- */
 
+async function createLogin(bhsName, password, barangayId) {
+  const email = usernameToEmail(bhsName);
+  const { data, error } = await tempClient().auth.signUp({
+    email, password, options: { data: { full_name: bhsName } },
+  });
+  if (error) throw error;
+  if (!data.user || (data.user.identities && data.user.identities.length === 0)) {
+    throw new Error(`A login named "${bhsName}" already exists.`);
+  }
+  if (!data.session) {
+    throw new Error('Account was made but needs email confirmation. In Supabase › Authentication › Sign In / Providers › Email, turn OFF "Confirm email", then delete this account and create it again.');
+  }
+  must(await sb.from('profiles').update({ role: 'barangay', barangay_id: barangayId, full_name: bhsName }).eq('id', data.user.id));
+}
+
 export async function accounts(view) {
   const users = must(await sb.from('profiles').select('*').order('created_at', { ascending: false }));
   const pendingCount = users.filter((u) => u.role === 'pending').length;
+  const hasLogin = new Set(users.filter((u) => u.barangay_id).map((u) => u.barangay_id));
+  const loginName = (u) => (isUsernameEmail(u.email) ? (u.full_name || '—') : u.email);
 
   view.innerHTML = `
     ${header('Barangays & Accounts', 'Barangays & Accounts')}
     <div class="split">
       <section class="split-main stack">
         <h2>User accounts ${pendingCount ? chip(`${pendingCount} waiting for approval`, 'warn') : ''}</h2>
-        <p class="muted small">Barangay staff create their own account on the sign-in page. Set their role and barangay here to let them in.</p>
+        <p class="muted small">Barangay staff sign in with their <b>BHS name</b> as the username (for example “BHS San Antonio”) and the password you set.</p>
         <div class="table-scroll"><table class="t">
           <thead><tr>
-            <th scope="col" style="width:28%">Name</th><th scope="col" style="width:18%">Role</th>
-            <th scope="col" style="width:32%">Barangay</th><th scope="col" style="width:22%"><span class="sr">Actions</span></th>
+            <th scope="col" style="width:26%">Username</th><th scope="col" style="width:16%">Role</th>
+            <th scope="col" style="width:24%">Barangay</th><th scope="col" style="width:34%"><span class="sr">Actions</span></th>
           </tr></thead>
           <tbody>${users.map((u) => {
             const me = u.id === state.profile.id;
-            return `<tr data-user="${u.id}">
-              <th scope="row">${esc(u.full_name || '—')}<div class="sub">${esc(u.email)}</div></th>
+            return `<tr data-user="${u.id}" data-name="${esc(loginName(u))}">
+              <th scope="row">${esc(loginName(u))}${isUsernameEmail(u.email) ? '' : `<div class="sub">${esc(u.full_name || '')}</div>`}</th>
               <td><select class="input" data-f="role" aria-label="Role" ${me ? 'disabled' : ''}>
                 ${['pending', 'barangay', 'admin'].map((r) => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r === 'pending' ? 'Pending' : r === 'barangay' ? 'Barangay Level' : 'Admin'}</option>`).join('')}
               </select></td>
-              <td><select class="input" data-f="barangay_id" aria-label="Barangay"><option value="">—</option>${barangayOptions(u.barangay_id)}</select></td>
-              <td>${me ? '<span class="muted small">This is you</span>' : '<button class="btn btn-sm" data-save>Save</button>'}</td>
+              <td><select class="input" data-f="barangay_id" aria-label="Barangay" ${me ? 'disabled' : ''}><option value="">—</option>${barangayOptions(u.barangay_id)}</select></td>
+              <td>${me ? '<span class="muted small">This is you</span>' : `<div class="row gap-sm wrap">
+                <button class="btn btn-sm" data-save>Save</button>
+                <button class="btn btn-sm" data-pw>Reset password</button>
+                <button class="btn btn-sm btn-danger-outline" data-del>Delete</button></div>`}</td>
             </tr>`;
           }).join('')}</tbody>
         </table></div>
       </section>
 
       <aside class="card split-side stack">
-        <h2>Barangays</h2>
+        <h2>Add Barangay</h2>
         <form id="bf" class="stack">
           <label class="field">Barangay name<input class="input" name="name" required placeholder="e.g. San Antonio"></label>
-          <label class="field">Facility name (on the form)<input class="input" name="facility_name" required placeholder="e.g. BHS San Antonio"></label>
+          <label class="field">BHS name (also the username)<input class="input" name="facility_name" required placeholder="e.g. BHS San Antonio"></label>
+          <label class="field">Password for this BHS<input class="input" name="password" type="text" minlength="6" placeholder="At least 6 characters" autocomplete="off"></label>
+          <p class="muted small">Leave the password blank to add the barangay without a login for now.</p>
           <button class="btn btn-primary btn-block" type="submit">Add Barangay</button>
         </form>
         <div class="stack-sm">${state.barangays.map((b) => `
-          <div class="list-row"><div><b>${esc(b.name)}</b><div class="sub">${esc(b.facility_name)}</div></div>
-          <button class="btn btn-sm" data-edit-b="${b.id}">Edit</button></div>`).join('') || '<p class="muted small">No barangays yet.</p>'}</div>
+          <div class="list-row"><div><b>${esc(b.name)}</b><div class="sub">${esc(b.facility_name)}${hasLogin.has(b.id) ? ' · has login' : ' · no login yet'}</div></div>
+          <div class="row gap-sm">
+            ${hasLogin.has(b.id) ? '' : `<button class="btn btn-sm" data-login-b="${b.id}">Create login</button>`}
+            <button class="btn btn-sm" data-edit-b="${b.id}">Edit</button>
+          </div></div>`).join('') || '<p class="muted small">No barangays yet.</p>'}</div>
       </aside>
     </div>`;
 
@@ -482,22 +504,77 @@ export async function accounts(view) {
     };
   });
 
+  view.querySelectorAll('[data-pw]').forEach((btn) => {
+    btn.onclick = () => {
+      const tr = btn.closest('tr');
+      modalForm(`Reset password · ${tr.dataset.name}`,
+        '<label class="field">New password<input class="input" name="pw" type="text" minlength="6" required autocomplete="off"></label>',
+        async (fd) => {
+          const { error } = await sb.rpc('admin_set_password', { p_id: tr.dataset.user, p_password: fd.pw });
+          if (error) { toast(errMsg(error), 'bad'); return false; }
+          toast('Password changed. Tell the BHS their new password.');
+          return true;
+        });
+    };
+  });
+
+  view.querySelectorAll('[data-del]').forEach((btn) => {
+    btn.onclick = async () => {
+      const tr = btn.closest('tr');
+      if (!await confirmBox(`Delete the account "${tr.dataset.name}"? They will no longer be able to sign in. Their barangay's reports stay.`, 'Delete Account', true)) return;
+      const { error } = await sb.rpc('admin_delete_user', { p_id: tr.dataset.user });
+      if (error) return toast(errMsg(error), 'bad');
+      toast('Account deleted.');
+      accounts(view);
+    };
+  });
+
   view.querySelector('#bf').onsubmit = async (e) => {
     e.preventDefault();
     const fd = Object.fromEntries(new FormData(e.target));
-    const { error } = await sb.from('barangays').insert({ name: fd.name.trim(), facility_name: fd.facility_name.trim() });
-    if (error) return toast(errMsg(error), 'bad');
-    await loadRefs();
-    toast('Barangay added.');
-    accounts(view);
+    const name = fd.name.trim();
+    const bhs = fd.facility_name.trim();
+    const pw = fd.password.trim();
+    if (pw && pw.length < 6) return toast('Password must be at least 6 characters.', 'bad');
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true;
+    try {
+      const b = must(await sb.from('barangays').insert({ name, facility_name: bhs }).select().single());
+      if (pw) await createLogin(bhs, pw, b.id);
+      await loadRefs();
+      toast(pw ? `Barangay added. Username: ${bhs}` : 'Barangay added.');
+      accounts(view);
+    } catch (err) {
+      await loadRefs();
+      toast(errMsg(err), 'bad');
+      accounts(view);
+    }
   };
+
+  view.querySelectorAll('[data-login-b]').forEach((btn) => {
+    btn.onclick = () => {
+      const b = state.barangays.find((x) => x.id === num(btn.dataset.loginB));
+      modalForm(`Create login · ${b.facility_name}`, `
+        <p class="muted small">Username will be <b>${esc(b.facility_name)}</b>.</p>
+        <label class="field">Password<input class="input" name="pw" type="text" minlength="6" required autocomplete="off"></label>`,
+      async (fd) => {
+        try {
+          await createLogin(b.facility_name, fd.pw, b.id);
+        } catch (err) { toast(errMsg(err), 'bad'); return false; }
+        toast(`Login created. Username: ${b.facility_name}`);
+        accounts(view);
+        return true;
+      });
+    };
+  });
 
   view.querySelectorAll('[data-edit-b]').forEach((btn) => {
     btn.onclick = () => {
       const b = state.barangays.find((x) => x.id === num(btn.dataset.editB));
-      const m = modalForm('Edit Barangay', `
+      modalForm('Edit Barangay', `
         <label class="field">Barangay name<input class="input" name="name" required value="${esc(b.name)}"></label>
-        <label class="field">Facility name<input class="input" name="facility_name" required value="${esc(b.facility_name)}"></label>`,
+        <label class="field">BHS name<input class="input" name="facility_name" required value="${esc(b.facility_name)}"></label>
+        <p class="muted small">Changing the BHS name here does not change the username of an existing login.</p>`,
       async (fd) => {
         const { error } = await sb.from('barangays').update({ name: fd.name.trim(), facility_name: fd.facility_name.trim() }).eq('id', b.id);
         if (error) { toast(errMsg(error), 'bad'); return false; }
@@ -506,7 +583,6 @@ export async function accounts(view) {
         accounts(view);
         return true;
       });
-      return m;
     };
   });
 }

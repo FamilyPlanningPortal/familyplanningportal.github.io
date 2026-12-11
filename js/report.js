@@ -13,7 +13,6 @@ export function totals(l) {
 const ending = (l) => totals(l).L;
 /** Older reports may have stock split in two columns; show it as one. */
 export const received = (l) => num(l.received_doh) + num(l.received_others);
-const fromLabel = () => 'Received from ' + (state.settings?.facility_name || 'RHU / SHC');
 
 /**
  * Loads (or prepares) a barangay's report for a month.
@@ -115,49 +114,127 @@ export function validateRows(rows) {
   return problems;
 }
 
-/* ---------- On-screen table ---------- */
+/* ---------- SHC report (what the SHC itself received from DOH) ---------- */
 
-const cellIn = (i, f, v, type = 'number') =>
-  `<input class="cell-in" data-i="${i}" data-f="${f}" type="${type}" ${type === 'number' ? 'min="0" inputmode="numeric"' : ''} value="${esc(v)}" aria-label="${f}">`;
+const ymd = (y, m) => `${y}-${String(m).padStart(2, '0')}-01`;
 
-export function reportTableHTML(rows, { editable, firstReport }) {
-  const body = rows.map(({ c, line }, i) => {
+/**
+ * Builds the SHC's own monthly inventory from Admin data:
+ * Beginning = stock received before the month − distributed before the month,
+ * Received = batches received this month (DOH Central / Others),
+ * Issuance = stock distributed to barangays this month.
+ */
+export async function loadShcReport(y, m) {
+  const start = ymd(y, m);
+  const end = m === 12 ? ymd(y + 1, 1) : ymd(y, m + 1);
+  const [bRes, dRes] = await Promise.all([
+    sb.from('supply_batches').select('id, commodity_id, quantity, source, date_received'),
+    sb.from('distributions').select('batch_id, quantity, date_sent'),
+  ]);
+  const batches = must(bRes);
+  const dists = must(dRes);
+  const comOf = Object.fromEntries(batches.map((b) => [b.id, b.commodity_id]));
+  const z = () => ({ beginning: 0, received_doh: 0, received_others: 0, adj_plus: 0, adj_minus: 0, issuance: 0, remarks: '' });
+  const L = {};
+  const get = (c) => (L[c] ||= z());
+  for (const b of batches) {
+    const l = get(b.commodity_id);
+    if (b.date_received < start) l.beginning += b.quantity;
+    else if (b.date_received < end) {
+      if (b.source === 'DOH Central') l.received_doh += b.quantity;
+      else l.received_others += b.quantity;
+    }
+  }
+  for (const d of dists) {
+    const l = get(comOf[d.batch_id]);
+    if (d.date_sent < start) l.beginning -= d.quantity;
+    else if (d.date_sent < end) l.issuance += d.quantity;
+  }
+  return state.allCommodities.filter((c) => c.active || L[c.id])
+    .map((c) => ({ c, line: { commodity_id: c.id, ...(L[c.id] || z()) } }));
+}
+
+/* ---------- The form: same layout on screen and in the PDF ---------- */
+
+/**
+ * o = { mode: 'brgy'|'shc', facility, y, m, dateAccomplished, rows,
+ *       fields: editable line fields, editHeader: date + prepared-by inputs,
+ *       prepared: {name, contact, email}, noted: {name, contact, email} }
+ */
+export function paperHTML(o) {
+  const s = state.settings;
+  const up = (v) => esc(String(v || '').toUpperCase());
+  const shc = o.mode === 'shc';
+  const fields = new Set(o.fields || []);
+  const cell = (i, f, v, cls = '') => {
+    if (!fields.has(f)) return `<td class="${cls}">${f === 'remarks' ? esc(v) : num(v)}</td>`;
+    const t = f === 'remarks' ? 'text' : 'number';
+    return `<td class="in ${cls}"><input class="pf-in" data-i="${i}" data-f="${f}" type="${t}" ${t === 'number' ? 'min="0" inputmode="numeric"' : ''} value="${esc(f === 'remarks' ? v || '' : num(v))}" aria-label="${f}"></td>`;
+  };
+  const body = o.rows.map(({ c, line }, i) => {
     const { G, L } = totals(line);
-    const lowCls = c.reorder_level != null && L <= c.reorder_level ? ' low' : '';
-    const auto = (v) => `<td class="auto">${fmtNum(v)}</td>`;
-    const inp = (f, type) => editable
-      ? `<td class="fill">${cellIn(i, f, line[f] ?? (type === 'text' ? '' : 0), type)}</td>`
-      : `<td>${type === 'text' ? esc(line[f]) : fmtNum(line[f])}</td>`;
+    const low = c.reorder_level != null && L <= c.reorder_level;
     return `<tr>
-      <th scope="row">${esc(commodityLabel(c))}</th>
-      ${editable && firstReport ? inp('beginning') : auto(line.beginning)}
-      ${auto(received(line))}
-      ${inp('adj_plus')}${inp('adj_minus')}
-      <td class="auto strong" id="g-${i}">${fmtNum(G)}</td>
-      ${inp('issuance')}
-      <td class="auto strong end${L < 0 ? ' neg' : lowCls}" id="l-${i}">${L}</td>
-      ${inp('remarks', 'text')}
+      <td class="pf-com">${esc(commodityLabel(c))}</td>
+      ${cell(i, 'beginning', line.beginning, 'red')}
+      ${shc ? `<td>${num(line.received_doh)}</td><td>${num(line.received_others)}</td>` : `<td>${received(line)}</td>`}
+      ${cell(i, 'adj_plus', line.adj_plus)}${cell(i, 'adj_minus', line.adj_minus)}
+      <td class="red" id="g-${i}">${G}</td>
+      ${cell(i, 'issuance', line.issuance)}
+      <td class="red${L < 0 ? ' neg' : low ? ' low' : ''}" id="l-${i}">${L}</td>
+      ${cell(i, 'remarks', line.remarks, 'pf-rem')}
     </tr>`;
   }).join('');
 
-  return `<div class="table-scroll"><table class="rt">
-    <thead><tr>
-      <th scope="col" style="width:17%;text-align:left">Commodity</th>
-      <th scope="col" style="width:9%">Beginning Balance</th>
-      <th scope="col" style="width:11%">${esc(fromLabel())}</th>
-      <th scope="col" style="width:9%">Adjustment: Additional</th>
-      <th scope="col" style="width:9%">Adjustment: Pullout</th>
-      <th scope="col" style="width:9%">Total Available</th>
-      <th scope="col" style="width:9%">Total Issuance</th>
-      <th scope="col" style="width:9%">Ending Balance</th>
-      <th scope="col" style="width:18%">Remarks</th>
-    </tr></thead>
-    <tbody>${body || '<tr><td colspan="9" class="muted">No commodities.</td></tr>'}</tbody>
-  </table></div>`;
+  const inp = (id, v, ph = '') => `<input class="pf-line" id="${id}" value="${esc(v || '')}" placeholder="${esc(ph)}">`;
+  const sign = (title, p, edit) => `
+    <div class="pf-sign">
+      <div class="pf-sign-title">${title}</div>
+      <table>
+        <tr><td>Name / Designation</td><td class="pf-name">${edit ? inp('pName', p.name, 'e.g. Juana Dela Cruz, RM') : up(p.name)}</td></tr>
+        <tr><td>Contact Number</td><td>${edit ? inp('pContact', p.contact) : esc(p.contact || '')}</td></tr>
+        <tr><td>Email Address</td><td>${edit ? inp('pEmail', p.email) : esc(p.email || '')}</td></tr>
+      </table>
+    </div>`;
+
+  return `
+    <div class="pf">
+      <h1>FAMILY PLANNING INVENTORY AND ORDER FORM</h1>
+      <table class="pf-head">
+        <tr><td>${up(s.region)}</td><td></td></tr>
+        <tr><td>PROVINCE</td><td>${up(s.province)}</td></tr>
+        <tr><td>NAME OF FACILITY (RHU/MHC/CHO)</td><td>${up(o.facility)}</td></tr>
+        <tr><td>MONTH &amp; YEAR COVERED</td><td>${up(MONTHS[o.m - 1])} ${o.y}</td></tr>
+        <tr><td>DATE ACCOMPLISHED:</td><td>${o.editHeader
+          ? `<input class="pf-line" type="date" id="dateAcc" value="${esc(o.dateAccomplished || '')}">`
+          : up(fmtLongDate(o.dateAccomplished))}</td></tr>
+      </table>
+      <table class="pf-table">
+        <thead>
+          <tr>
+            <th rowspan="2" style="width:15%">Commodity</th>
+            <th rowspan="2" class="red" style="width:10%">Stock Available/ Beginning Balance</th>
+            ${shc ? '<th colspan="2">Quantity Received</th>'
+              : `<th rowspan="2" style="width:13%">Quantity Received from ${esc(s.facility_name)}</th>`}
+            <th colspan="2">Adjustments</th>
+            <th rowspan="2" class="red" style="width:9%">Total Available</th>
+            <th rowspan="2" style="width:9%">${shc ? 'Total Issuance to BHS/ Clinics' : 'Total Issuance'}</th>
+            <th rowspan="2" class="red" style="width:10%">Stocks on Hand/ Ending Balance</th>
+            <th rowspan="2">Remarks</th>
+          </tr>
+          <tr>${shc ? '<th style="width:8%">DOH Central</th><th style="width:7%">Others</th>' : ''}<th style="width:8%">Additional</th><th style="width:7%">Pullout</th></tr>
+        </thead>
+        <tbody>${body}</tbody>
+      </table>
+      <div class="pf-signs">
+        ${sign('PREPARED BY:', o.prepared || {}, o.editHeader)}
+        ${sign('NOTED BY:', o.noted || {}, false)}
+      </div>
+    </div>`;
 }
 
-export function bindReportTable(root, rows) {
-  root.querySelectorAll('.cell-in').forEach((el) => {
+export function bindPaper(root, rows) {
+  root.querySelectorAll('.pf-in').forEach((el) => {
     el.addEventListener('input', () => {
       const i = num(el.dataset.i);
       const f = el.dataset.f;
@@ -165,7 +242,7 @@ export function bindReportTable(root, rows) {
       if (num(el.value) < 0) el.value = 0;
       rows[i].line[f] = num(el.value);
       const { G, L } = totals(rows[i].line);
-      root.querySelector('#g-' + i).textContent = fmtNum(G);
+      root.querySelector('#g-' + i).textContent = G;
       const lc = root.querySelector('#l-' + i);
       lc.textContent = L;
       const c = rows[i].c;
@@ -175,64 +252,9 @@ export function bindReportTable(root, rows) {
   });
 }
 
-/* ---------- Printable paper form ---------- */
-
-export function printForm({ facility, y, m, dateAccomplished, rows, prepared, noted }) {
-  const s = state.settings;
-  const up = (v) => esc(String(v || '').toUpperCase());
-  const body = rows.map(({ c, line }) => {
-    const { G, L } = totals(line);
-    return `<tr>
-      <td class="pf-com">${esc(commodityLabel(c))}</td>
-      <td class="red">${num(line.beginning)}</td>
-      <td>${received(line)}</td>
-      <td>${num(line.adj_plus)}</td><td>${num(line.adj_minus)}</td>
-      <td class="red">${G}</td><td>${num(line.issuance)}</td>
-      <td class="red">${L}</td><td class="pf-rem">${esc(line.remarks || '')}</td>
-    </tr>`;
-  }).join('');
-
-  const sign = (title, p) => `
-    <div class="pf-sign">
-      <div class="pf-sign-title">${title}</div>
-      <table>
-        <tr><td>Name / Designation</td><td class="pf-name">${up(p.name)}</td></tr>
-        <tr><td>Contact Number</td><td>${esc(p.contact || '')}</td></tr>
-        <tr><td>Email Address</td><td>${esc(p.email || '')}</td></tr>
-      </table>
-    </div>`;
-
-  document.getElementById('print-area').innerHTML = `
-    <div class="pf">
-      <h1>FAMILY PLANNING INVENTORY AND ORDER FORM</h1>
-      <table class="pf-head">
-        <tr><td>${up(s.region)}</td><td></td></tr>
-        <tr><td>PROVINCE</td><td>${up(s.province)}</td></tr>
-        <tr><td>NAME OF FACILITY (RHU/MHC/CHO)</td><td>${up(facility)}</td></tr>
-        <tr><td>MONTH &amp; YEAR COVERED</td><td>${up(MONTHS[m - 1])} ${y}</td></tr>
-        <tr><td>DATE ACCOMPLISHED:</td><td>${up(fmtLongDate(dateAccomplished))}</td></tr>
-      </table>
-      <table class="pf-table">
-        <thead>
-          <tr>
-            <th rowspan="2">Commodity</th>
-            <th rowspan="2" class="red">Stock Available/ Beginning Balance</th>
-            <th rowspan="2">Quantity Received from ${esc(s.facility_name)}</th>
-            <th colspan="2">Adjustments</th>
-            <th rowspan="2" class="red">Total Available</th>
-            <th rowspan="2">Total Issuance</th>
-            <th rowspan="2" class="red">Stocks on Hand/ Ending Balance</th>
-            <th rowspan="2">Remarks</th>
-          </tr>
-          <tr><th>Additional</th><th>Pullout</th></tr>
-        </thead>
-        <tbody>${body}</tbody>
-      </table>
-      <div class="pf-signs">
-        ${sign('PREPARED BY:', prepared)}
-        ${sign('NOTED BY:', noted)}
-      </div>
-    </div>`;
+/** Prints exactly the same form that is shown on screen. */
+export function printForm(o) {
+  document.getElementById('print-area').innerHTML = paperHTML({ ...o, fields: [], editHeader: false });
   window.print();
 }
 

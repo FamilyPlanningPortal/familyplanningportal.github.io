@@ -139,7 +139,7 @@ code { background: var(--head); padding: 2px 6px; border-radius: 6px; }
 .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--ink-2); align-items: center; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
-.sw-fill { background: var(--fill); border: 1px solid var(--fill-line); }
+.sw-fill { background: #DDF3C9; border: 1px solid #9ACD7A; }
 .sw-auto { background: var(--auto); border: 1px solid #D5DEDA; }
 
 /* Tables */
@@ -192,31 +192,45 @@ code { background: var(--head); padding: 2px 6px; border-radius: 6px; }
   .grid-2, .grid-3, .grid-4, .info-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* ---------- Printable form ---------- */
+/* ---------- The form (same on screen and in the PDF) ---------- */
+.paper { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; overflow-x: auto; }
+.paper .pf { min-width: 980px; }
+.actions { justify-content: flex-end; }
+.pf { font-family: Arial, Helvetica, sans-serif; color: #000; font-size: 14px; }
+.pf h1 { font-size: 20px; margin: 0 0 8px; font-weight: 700; }
+.pf-head { border-collapse: collapse; margin-bottom: 12px; font-size: 13px; }
+.pf-head td { padding: 2px 16px 2px 0; }
+.pf-head td:last-child { font-weight: 700; min-width: 260px; border-bottom: 1px solid #000; text-align: center; }
+.pf-head tr:first-child td:last-child { border-bottom: 0; }
+.pf-table { width: 100%; border-collapse: collapse; }
+.pf-table th, .pf-table td { border: 1px solid #000; padding: 7px 5px; text-align: center; font-size: 13px; }
+.pf-table thead th { font-weight: 400; line-height: 1.25; }
+.pf-table .red { color: #D11; font-weight: 700; }
+.pf-table thead .red { font-weight: 400; }
+.pf-table td.neg { background: #FEE2E2; }
+.pf-table td.low { background: #FEF3C7; }
+.pf-com { text-align: left !important; font-weight: 700; }
+.pf-rem { text-align: left !important; font-size: 12px !important; }
+.pf-table td.in { background: #DDF3C9; padding: 3px; }
+.pf-in { width: 100%; height: 32px; border: 1px solid #9ACD7A; border-radius: 4px; background: #fff; text-align: center; font: inherit; font-size: 13px; font-weight: 700; color: inherit; }
+.pf-in[type=text] { text-align: left; font-weight: 400; padding: 0 6px; }
+.pf-in:focus, .pf-line:focus { outline: 2px solid #5EEAD4; outline-offset: 1px; }
+.pf-line { width: 100%; min-width: 220px; border: 0; border-bottom: 1px dashed #6B7D76; background: #DDF3C9; font: inherit; font-weight: 700; padding: 4px 6px; text-align: center; }
+.pf-signs { display: flex; justify-content: space-between; gap: 40px; margin-top: 24px; }
+.pf-sign { flex: 1; }
+.pf-sign-title { margin-bottom: 22px; }
+.pf-sign table { border-collapse: collapse; font-size: 13px; }
+.pf-sign td { padding: 2px 10px 2px 0; }
+.pf-sign td:first-child { text-align: right; white-space: nowrap; }
+.pf-sign .pf-line { text-align: left; }
+.pf-name { font-weight: 700; font-size: 15px; }
+
 #print-area { display: none; }
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
   body { background: #fff; }
   #app, #toast, .modal-wrap { display: none !important; }
   #print-area { display: block; }
-  .pf { font-family: Arial, Helvetica, sans-serif; color: #000; font-size: 11pt; }
-  .pf h1 { font-size: 16pt; margin: 0 0 6pt; }
-  .pf-head { border-collapse: collapse; margin-bottom: 8pt; font-size: 10.5pt; }
-  .pf-head td { padding: 1pt 12pt 1pt 0; }
-  .pf-head td:last-child { font-weight: 700; min-width: 220pt; border-bottom: 1px solid #000; text-align: center; }
-  .pf-head tr:first-child td:last-child { border-bottom: 0; }
-  .pf-table { width: 100%; border-collapse: collapse; }
-  .pf-table th, .pf-table td { border: 1px solid #000; padding: 5pt 4pt; text-align: center; font-size: 10.5pt; }
-  .pf-table thead th { font-weight: 400; }
-  .pf-table .red { color: #D11; font-weight: 700; }
-  .pf-table thead .red { font-weight: 400; }
-  .pf-com { text-align: left !important; font-weight: 700; }
-  .pf-rem { text-align: left !important; font-size: 9pt !important; }
-  .pf-signs { display: flex; justify-content: space-between; gap: 30pt; margin-top: 18pt; }
-  .pf-sign { flex: 1; }
-  .pf-sign-title { margin-bottom: 18pt; }
-  .pf-sign table { border-collapse: collapse; font-size: 10pt; }
-  .pf-sign td { padding: 1pt 8pt 1pt 0; }
-  .pf-sign td:first-child { text-align: right; white-space: nowrap; }
-  .pf-name { font-weight: 700; font-size: 12pt; }
+  .pf { font-size: 11pt; }
+  .pf-table td.neg, .pf-table td.low { background: none; }
 }

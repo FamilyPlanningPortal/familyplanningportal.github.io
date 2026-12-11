@@ -1,4 +1,4 @@
-import { sb, isConfigured } from './supa.js';
+import { sb, isConfigured, usernameToEmail, isUsernameEmail } from './supa.js';
 import { state } from './store.js';
 import { esc, toast, errMsg, must } from './util.js';
 import { loadRefs } from './refs.js';
@@ -69,23 +69,24 @@ async function boot() {
   route();
 }
 
-function renderLogin(mode = 'login') {
+function renderLogin(mode = location.hash === '#signup' ? 'signup' : 'login') {
   const signup = mode === 'signup';
   app.innerHTML = `<div class="auth">
     <form class="auth-card" id="authForm">
       ${LOGO}
       <h1>Family Planning Portal</h1>
       <p class="muted">Babak Super Health Center</p>
-      ${signup ? '<label class="field">Full name<input class="input" name="full_name" required autocomplete="name"></label>' : ''}
-      <label class="field">Email<input class="input" name="email" type="email" required autocomplete="email"></label>
+      ${signup ? `
+        <label class="field">Full name<input class="input" name="full_name" required autocomplete="name"></label>
+        <label class="field">Email<input class="input" name="user" type="email" required autocomplete="email"></label>`
+      : `<label class="field">Username<input class="input" name="user" required autocomplete="username" placeholder="Your BHS name, e.g. BHS San Antonio"></label>`}
       <label class="field">Password<input class="input" name="password" type="password" required minlength="6" autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
-      <button class="btn btn-primary btn-block" type="submit">${signup ? 'Create account' : 'Sign in'}</button>
-      <p class="auth-switch">${signup
-        ? 'Already have an account? <a href="#" id="sw">Sign in</a>'
-        : 'New barangay staff? <a href="#" id="sw">Create an account</a>'}</p>
+      <button class="btn btn-primary btn-block" type="submit">${signup ? 'Create Admin account' : 'Sign in'}</button>
+      <p class="auth-switch">${signup ? '<a href="#" id="sw">Back to sign in</a>' : 'Forgot your password? Ask the Admin to reset it.'}</p>
     </form>
   </div>`;
-  app.querySelector('#sw').onclick = (e) => { e.preventDefault(); renderLogin(signup ? 'login' : 'signup'); };
+  const sw = app.querySelector('#sw');
+  if (sw) sw.onclick = (e) => { e.preventDefault(); history.replaceState(null, '', location.pathname); renderLogin('login'); };
   app.querySelector('#authForm').onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -94,7 +95,7 @@ function renderLogin(mode = 'login') {
     try {
       if (signup) {
         const { data, error } = await sb.auth.signUp({
-          email: f.get('email'), password: f.get('password'),
+          email: f.get('user'), password: f.get('password'),
           options: { data: { full_name: f.get('full_name') }, emailRedirectTo: location.origin + location.pathname },
         });
         if (error) throw error;
@@ -103,8 +104,8 @@ function renderLogin(mode = 'login') {
           renderLogin('login');
         }
       } else {
-        const { error } = await sb.auth.signInWithPassword({ email: f.get('email'), password: f.get('password') });
-        if (error) throw error;
+        const { error } = await sb.auth.signInWithPassword({ email: usernameToEmail(f.get('user')), password: f.get('password') });
+        if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Wrong username or password.' : error.message);
       }
     } catch (err) {
       toast(errMsg(err), 'bad');
@@ -117,7 +118,7 @@ function renderPending() {
   app.innerHTML = `<div class="auth"><div class="auth-card">
     ${LOGO}
     <h1>Waiting for approval</h1>
-    <p class="muted">Your account (${esc(state.session.user.email)}) is created. The Admin needs to assign it to your barangay before you can use the portal.</p>
+    <p class="muted">Your account is created. The Admin needs to assign it to your barangay before you can use the portal.</p>
     <div class="row gap"><button class="btn" id="re">Check again</button><button class="btn" id="out">Sign out</button></div>
   </div></div>`;
   app.querySelector('#re').onclick = () => boot();
@@ -134,7 +135,7 @@ function renderShell() {
       <div class="brand">${LOGO}<div><div class="brand-name">FP Portal</div><div class="brand-sub">${esc(sub)}</div></div></div>
       <div class="nav">${routes().map(([k, l]) => `<a href="#${k}" data-route="${k}">${esc(l)}</a>`).join('')}</div>
       <div class="me">
-        <div class="me-name">${esc(state.profile.full_name || state.profile.email)}</div>
+        <div class="me-name">${esc(state.profile.full_name || (isUsernameEmail(state.profile.email) ? '' : state.profile.email))}</div>
         <div class="me-role">${isAdmin ? 'Admin' : 'Barangay Level · ' + esc(state.profile.barangay?.name || '')}</div>
         <button class="btn-link" id="logout">Sign out</button>
       </div>

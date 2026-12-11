@@ -6,7 +6,7 @@ import {
   toast, errMsg, confirmBox, monthPicker, bindMonthPicker, must,
 } from './util.js';
 import {
-  loadReport, saveReport, validateRows, reportTableHTML, bindReportTable,
+  loadReport, saveReport, validateRows, paperHTML, bindPaper,
   printForm, notedBy, totals,
 } from './report.js';
 
@@ -107,78 +107,80 @@ export async function report(view, params) {
   const src = rep || data.prevRep || {};
   const hdr = {
     date_accomplished: rep?.date_accomplished || todayISO(),
-    prepared_by_name: src.prepared_by_name || state.profile.full_name || '',
+    prepared_by_name: src.prepared_by_name || '',
     prepared_by_contact: src.prepared_by_contact || '',
-    prepared_by_email: src.prepared_by_email || state.profile.email || '',
+    prepared_by_email: src.prepared_by_email || '',
   };
   const status = rep ? rep.status : 'none';
+  const fields = editable
+    ? ['adj_plus', 'adj_minus', 'issuance', 'remarks', ...(data.firstReport ? ['beginning'] : [])]
+    : [];
 
   view.innerHTML = `
     ${header('Monthly Report', 'Family Planning Inventory and Order Form', `
       ${statusChip(status)}
-      ${editable ? '<button class="btn" id="save">Save Draft</button>' : ''}
-      <button class="btn" id="print">Print / PDF</button>
-      ${editable ? '<button class="btn btn-primary" id="submit">Submit to Admin</button>' : ''}`)}
+      ${monthPicker(y, m, 'rp')}`)}
 
     ${rep?.status === 'returned' ? `<div class="alert alert-bad">Returned by Admin${rep.admin_note ? ': “' + esc(rep.admin_note) + '”' : ''}. Fix it and submit again.</div>` : ''}
     ${!editable ? `<div class="alert alert-info">This report is ${esc(rep.status)} and locked. Ask the Admin to return it if you need to change something.</div>` : ''}
-
-    <section class="card info-grid">
-      <div><div class="label">Region</div><div class="val">${esc(state.settings.region)}</div></div>
-      <div><div class="label">Province</div><div class="val">${esc(state.settings.province)}</div></div>
-      <div><div class="label">Facility</div><div class="val">${esc(facility())}</div></div>
-      <div><div class="label">Month &amp; Year</div><div class="row gap">${monthPicker(y, m, 'rp')}</div></div>
-      <label><span class="label">Date Accomplished</span>
-        <input class="input ${editable ? 'fill-in' : ''}" type="date" id="dateAcc" value="${esc(hdr.date_accomplished)}" ${editable ? '' : 'disabled'}></label>
-    </section>
-
     ${editable ? `<div class="legend">
       <span><i class="sw sw-fill"></i>You fill in</span>
-      <span><i class="sw sw-auto"></i>Auto-computed</span>
       <span class="muted">${data.firstReport
         ? 'First report: enter your current stock as the Beginning Balance.'
         : `Beginning Balance = Ending Balance of your ${MONTHS[data.prevRep.month - 1]} ${data.prevRep.year} report.`}
         “Received” comes from deliveries you confirmed this month.</span>
     </div>` : ''}
 
-    <div id="tbl">${reportTableHTML(data.rows, data)}</div>
+    <div class="paper" id="tbl">${paperHTML({
+      mode: 'brgy', facility: facility(), y, m, dateAccomplished: hdr.date_accomplished, rows: data.rows,
+      fields, editHeader: editable,
+      prepared: { name: hdr.prepared_by_name, contact: hdr.prepared_by_contact, email: hdr.prepared_by_email },
+      noted: notedBy(),
+    })}</div>
 
-    <section class="grid-2">
-      <div class="card stack">
-        <div class="label">Prepared by</div>
-        <label class="field">Name / Designation<input class="input" id="pName" value="${esc(hdr.prepared_by_name)}" placeholder="e.g. Juana Dela Cruz, RM" ${editable ? '' : 'disabled'}></label>
-        <div class="grid-2 tight">
-          <label class="field">Contact Number<input class="input" id="pContact" value="${esc(hdr.prepared_by_contact)}" ${editable ? '' : 'disabled'}></label>
-          <label class="field">Email Address<input class="input" id="pEmail" value="${esc(hdr.prepared_by_email)}" ${editable ? '' : 'disabled'}></label>
-        </div>
-      </div>
-      <div class="card stack">
-        <div class="label">Noted by</div>
-        <div class="val big">${esc(state.settings.noted_by_name || '— set by Admin in Settings —')}</div>
-        <div class="muted small">Contact: ${esc(state.settings.noted_by_contact || '—')} · Email: ${esc(state.settings.noted_by_email || '—')}</div>
-      </div>
-    </section>`;
+    <div class="row gap wrap actions">
+      ${rep && editable ? '<button class="btn btn-danger-outline" id="del">Delete Report</button>' : ''}
+      <span class="grow"></span>
+      ${editable ? '<button class="btn" id="save">Save Draft</button>' : ''}
+      <button class="btn" id="print">Print / PDF</button>
+      ${editable ? '<button class="btn btn-primary" id="submit">Submit to Admin</button>' : ''}
+    </div>`;
 
   bindMonthPicker(view, 'rp', (yy, mm) => go('report', { y: yy, m: mm }));
-  if (editable) bindReportTable(view.querySelector('#tbl'), data.rows);
+  if (editable) bindPaper(view.querySelector('#tbl'), data.rows);
 
+  const val = (id, fallback) => {
+    const el = view.querySelector('#' + id);
+    return el ? el.value.trim() : fallback;
+  };
   const readHeader = () => ({
-    date_accomplished: view.querySelector('#dateAcc').value,
-    prepared_by_name: view.querySelector('#pName').value.trim(),
-    prepared_by_contact: view.querySelector('#pContact').value.trim(),
-    prepared_by_email: view.querySelector('#pEmail').value.trim(),
+    date_accomplished: val('dateAcc', hdr.date_accomplished),
+    prepared_by_name: val('pName', hdr.prepared_by_name),
+    prepared_by_contact: val('pContact', hdr.prepared_by_contact),
+    prepared_by_email: val('pEmail', hdr.prepared_by_email),
   });
 
   view.querySelector('#print').onclick = () => {
     const h = readHeader();
     printForm({
-      facility: facility(), y, m, dateAccomplished: h.date_accomplished, rows: data.rows,
+      mode: 'brgy', facility: facility(), y, m, dateAccomplished: h.date_accomplished, rows: data.rows,
       prepared: { name: h.prepared_by_name, contact: h.prepared_by_contact, email: h.prepared_by_email },
       noted: notedBy(),
     });
   };
 
   if (!editable) return;
+
+  const del = view.querySelector('#del');
+  if (del) {
+    del.onclick = async () => {
+      if (!await confirmBox(`Delete your ${MONTHS[m - 1]} ${y} report? Everything typed in it will be lost.`, 'Delete Report', true)) return;
+      const { error } = await sb.from('monthly_reports').delete().eq('id', rep.id);
+      if (error) return toast(errMsg(error), 'bad');
+      toast('Report deleted.');
+      go('report', { y, m });
+    };
+  }
 
   const doSave = async (submit) => {
     const h = readHeader();

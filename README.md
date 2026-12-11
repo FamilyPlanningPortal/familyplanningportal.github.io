@@ -29,15 +29,18 @@ The anon key is safe to publish. Row Level Security in the schema controls who s
 3. After a minute the site is live at `https://<username>.github.io/fp-portal/`.
 
 ### 4. First Admin
-1. Open the site and click **Create an account** with your own email.
+1. Open `https://<site>/#signup` and create your Admin account with your email.
 2. In Supabase **SQL Editor** run:
    ```sql
    update public.profiles set role = 'admin' where email = 'your-email@example.com';
    ```
-3. Sign in. Go to **Settings** and fill in the Noted by name, then **Barangays & Accounts** to add your barangays.
+3. Sign in with your email. Go to **Settings** and fill in the Noted by name.
 
 ### 5. Barangay accounts
-Each BHS midwife creates an account on the sign-in page. They see "Waiting for approval" until you open **Barangays & Accounts**, set their Role to **Barangay Level**, choose their barangay, and click **Save**.
+In **Barangays & Accounts › Add Barangay**, type the barangay name, the **BHS name** and a password.
+The BHS name is the username, e.g. the midwife signs in with `BHS San Antonio` and that password.
+"Confirm email" must be **off** in Supabase (Authentication › Sign In / Providers › Email) for this to work.
+Admin can **Reset password** or **Delete** any account from the same screen.
 
 ## How the numbers work
 
@@ -54,6 +57,8 @@ Each BHS midwife creates an account on the sign-in page. They see "Waiting for a
 Admin encodes each batch with its source (DOH or Others). Barangays only see stock as received from Babak Super Health Center.
 
 - **Remaining** per batch = Quantity − everything distributed from it. The database blocks distributing more than what's left, and blocks sending out expired batches.
+- Barangays can delete their own draft or returned report; Admin can delete any report.
+- The **Consolidated Report** is the SHC's own form: Received (DOH Central / Others) = batches encoded that month, Total Issuance = stock sent to barangays that month.
 - A submitted report is locked. Admin can **Approve** it or **Return** it with a note. A returned report can be edited and submitted again.
 - **Reorder levels** (Settings) turn on low-stock warnings for barangays.
 
