@@ -46,7 +46,7 @@ Admin can **Reset password** or **Delete** any account from the same screen.
 
 | Column | Source |
 |---|---|
-| Beginning Balance | Ending Balance of the barangay's latest earlier report. On the very first report the midwife types it in. |
+| Beginning Balance | Typed by the barangay. Starts filled with the Ending Balance of their latest earlier report, so they only change it if their count is different (e.g. a fresh start in January 2027). |
 | Received from Babak Super Health Center | Deliveries from Admin that the barangay **confirmed** during the month |
 | Adjustment: Additional / Pullout | Typed by the barangay |
 | Total Available | Beginning + Received + Additional − Pullout, automatic |

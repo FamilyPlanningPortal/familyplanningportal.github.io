@@ -422,9 +422,9 @@ async function consolidated(view, y, m) {
     <div class="legend">
       <span><i class="sw sw-fill"></i>You may type before printing (not saved)</span>
       <span class="muted">Received = batches encoded in Supply Inventory this month (DOH Central / Others).
-        Total Issuance = stock sent to barangays this month. Beginning = stock on hand at the SHC on the 1st.</span>
+        Total Issuance = stock sent to barangays this month. Beginning starts as the SHC's computed stock on the 1st; type your actual count if different.</span>
     </div>
-    <div class="paper" id="tbl">${paperHTML({ ...form, fields: ['adj_plus', 'adj_minus', 'remarks'], editHeader: false })}</div>`;
+    <div class="paper" id="tbl">${paperHTML({ ...form, fields: ['beginning', 'adj_plus', 'adj_minus', 'remarks'], editHeader: false })}</div>`;
 
   bindPaper(view.querySelector('#tbl'), rows);
   view.querySelector('#print').onclick = () => printForm(form);

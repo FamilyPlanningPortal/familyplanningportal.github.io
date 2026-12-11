@@ -56,7 +56,9 @@ export async function loadReport(barangayId, y, m) {
     const line = editable
       ? {
         commodity_id: c.id,
-        beginning: prevRep ? (prevL[c.id] ? ending(prevL[c.id]) : 0) : num(s.beginning),
+        // A saved value wins (the BHS typed it); otherwise carry over last report's ending.
+        beginning: s.id ? num(s.beginning) : (prevL[c.id] ? ending(prevL[c.id]) : 0),
+        carried: prevL[c.id] ? ending(prevL[c.id]) : null,
         received_doh: recv[c.id]?.doh || 0,
         received_others: 0,
         adj_plus: num(s.adj_plus),

@@ -113,7 +113,7 @@ export async function report(view, params) {
   };
   const status = rep ? rep.status : 'none';
   const fields = editable
-    ? ['adj_plus', 'adj_minus', 'issuance', 'remarks', ...(data.firstReport ? ['beginning'] : [])]
+    ? ['beginning', 'adj_plus', 'adj_minus', 'issuance', 'remarks']
     : [];
 
   view.innerHTML = `
@@ -125,9 +125,9 @@ export async function report(view, params) {
     ${!editable ? `<div class="alert alert-info">This report is ${esc(rep.status)} and locked. Ask the Admin to return it if you need to change something.</div>` : ''}
     ${editable ? `<div class="legend">
       <span><i class="sw sw-fill"></i>You fill in</span>
-      <span class="muted">${data.firstReport
-        ? 'First report: enter your current stock as the Beginning Balance.'
-        : `Beginning Balance = Ending Balance of your ${MONTHS[data.prevRep.month - 1]} ${data.prevRep.year} report.`}
+      <span class="muted">Type your <b>Beginning Balance</b> (stock on hand at the start of the month).${data.firstReport
+        ? ''
+        : ` It starts filled with the Ending Balance of your ${MONTHS[data.prevRep.month - 1]} ${data.prevRep.year} report; change it if your actual count is different.`}
         “Received” comes from deliveries you confirmed this month.</span>
     </div>` : ''}
 
