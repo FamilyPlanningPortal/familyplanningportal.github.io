@@ -325,6 +325,11 @@ create policy lines_brgy_write on public.report_lines for all to authenticated
 
 -- ---------- Grants ---------------------------------------------------
 
+-- Newer Supabase projects don't grant table access automatically.
+-- Row Level Security above still decides which rows each user sees.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
 grant select on public.batch_stock to authenticated;
 grant execute on function public.confirm_distribution(bigint) to authenticated;
 grant execute on function public.is_admin(), public.is_approved(), public.my_barangay() to authenticated;
