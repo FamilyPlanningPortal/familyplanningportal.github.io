@@ -121,6 +121,8 @@ code { background: var(--head); padding: 2px 6px; border-radius: 6px; }
 .btn-block { width: 100%; }
 .icon-btn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink-2); cursor: pointer; }
 .icon-btn:hover { background: var(--head); color: var(--ink); }
+.icon-danger { color: #B91C1C; border-color: #FCA5A5; }
+.icon-danger:hover { background: #FEF2F2; color: #991B1B; }
 
 /* Chips, alerts, notices */
 .chip { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; }

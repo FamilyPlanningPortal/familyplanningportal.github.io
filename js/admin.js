@@ -166,14 +166,22 @@ export async function inventory(view, params) {
         <td>${chip(st.label, st.kind)}</td>
         <td><div class="row gap-sm">
           <a class="icon-btn" href="#inventory?edit=${b.id}" aria-label="Edit batch">${ICON_EDIT}</a>
-          ${b.distributed === 0 ? `<button class="icon-btn" data-del="${b.id}" aria-label="Delete batch">${ICON_DEL}</button>` : ''}
+          <button class="icon-btn icon-danger" data-del="${b.id}" aria-label="Delete batch">${ICON_DEL}</button>
         </div></td>
       </tr>`;
     }).join('') || '<tr><td colspan="10" class="muted">No batches found.</td></tr>';
     view.querySelectorAll('[data-del]').forEach((btn) => {
       btn.onclick = async () => {
-        if (!await confirmBox('Delete this batch? This cannot be undone.', 'Delete', true)) return;
-        const { error } = await sb.from('supply_batches').delete().eq('id', num(btn.dataset.del));
+        const b = batches.find((x) => x.id === num(btn.dataset.del));
+        const msg = b.distributed > 0
+          ? `Delete ${b.commodity_name} · ${b.brand_name} (LOT ${b.lot_no || '—'})? ${fmtNum(b.distributed)} ${b.unit} from this batch were already sent to barangays. Those deliveries will be removed too. Reports already saved keep their numbers. This cannot be undone.`
+          : `Delete ${b.commodity_name} · ${b.brand_name} (LOT ${b.lot_no || '—'})? This cannot be undone.`;
+        if (!await confirmBox(msg, 'Delete Batch', true)) return;
+        if (b.distributed > 0) {
+          const { error: e1 } = await sb.from('distributions').delete().eq('batch_id', b.id);
+          if (e1) return toast(errMsg(e1), 'bad');
+        }
+        const { error } = await sb.from('supply_batches').delete().eq('id', b.id);
         if (error) return toast(errMsg(error), 'bad');
         toast('Batch deleted.');
         inventory(view, {});
