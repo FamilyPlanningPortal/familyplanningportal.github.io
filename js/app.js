@@ -1,6 +1,6 @@
 import { sb, isConfigured, usernameToEmail, isUsernameEmail } from './supa.js';
 import { state } from './store.js';
-import { esc, toast, errMsg, must } from './util.js';
+import { esc, toast, errMsg, must, modal } from './util.js';
 import { loadRefs } from './refs.js';
 import * as A from './admin.js';
 import * as B from './barangay.js';
@@ -22,7 +22,7 @@ const BRGY_ROUTES = [
   ['history', 'Report History', B.history],
 ];
 
-const LOGO = `<div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></div>`;
+const LOGO = '<img class="logo" src="assets/logo.svg" alt="" width="40" height="40">';
 
 function parseHash() {
   const [name, q] = location.hash.slice(1).split('?');
@@ -137,12 +137,32 @@ function renderShell() {
       <div class="me">
         <div class="me-name">${esc(state.profile.full_name || (isUsernameEmail(state.profile.email) ? '' : state.profile.email))}</div>
         <div class="me-role">${isAdmin ? 'Admin' : 'Barangay Level · ' + esc(state.profile.barangay?.name || '')}</div>
-        <button class="btn-link" id="logout">Sign out</button>
+        <button class="btn-link" id="chpw">Change password</button> · <button class="btn-link" id="logout">Sign out</button>
       </div>
     </nav>
     <main id="view" class="main"></main>
   </div>`;
   app.querySelector('#logout').onclick = () => sb.auth.signOut();
+  app.querySelector('#chpw').onclick = changePassword;
+}
+
+function changePassword() {
+  const m = modal(`
+    <form class="stack" id="cpf">
+      <h2 class="modal-title">Change password</h2>
+      <label class="field">New password<input class="input" name="pw" type="password" minlength="6" required autocomplete="new-password"></label>
+      <label class="field">Type it again<input class="input" name="pw2" type="password" minlength="6" required autocomplete="new-password"></label>
+      <div class="modal-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn btn-primary" type="submit">Save</button></div>
+    </form>`);
+  m.el.querySelector('#cpf').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target));
+    if (fd.pw !== fd.pw2) return toast('The two passwords are not the same.', 'bad');
+    const { error } = await sb.auth.updateUser({ password: fd.pw });
+    if (error) return toast(errMsg(error), 'bad');
+    m.close();
+    toast('Password changed.');
+  };
 }
 
 async function route() {

@@ -48,7 +48,8 @@ code { background: var(--head); padding: 2px 6px; border-radius: 6px; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; }
 .brand-name { font-weight: 700; font-size: 15px; }
 .brand-sub { font-size: 11px; color: #9FC9BF; }
-.logo { width: 36px; height: 36px; border-radius: 10px; background: #5EEAD4; color: var(--side); display: flex; align-items: center; justify-content: center; flex: none; }
+.logo { width: 40px; height: 40px; border-radius: 10px; flex: none; display: block; }
+.side .logo { box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
 .nav { display: flex; flex-direction: column; gap: 4px; }
 .nav a { color: #C7E3DC; text-decoration: none; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
 .nav a:hover { background: var(--side-2); color: #fff; }

@@ -38,7 +38,7 @@ The anon key is safe to publish. Row Level Security in the schema controls who s
 
 ### 5. Barangay accounts
 In **Barangays & Accounts › Add Barangay**, type the barangay name, the **BHS name** and a password.
-The BHS name is the username, e.g. the midwife signs in with `BHS San Antonio` and that password.
+The BHS name is the username and the default password is `Admin123@`, e.g. the midwife signs in with `BHS San Antonio` / `Admin123@`, then uses **Change password** in the menu.
 "Confirm email" must be **off** in Supabase (Authentication › Sign In / Providers › Email) for this to work.
 Admin can **Reset password** or **Delete** any account from the same screen.
 

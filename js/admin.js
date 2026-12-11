@@ -424,6 +424,8 @@ async function consolidated(view, y, m) {
 
 /* ---------------- Barangays & Accounts ---------------- */
 
+const DEFAULT_PW = 'Admin123@';
+
 async function createLogin(bhsName, password, barangayId) {
   const email = usernameToEmail(bhsName);
   const { data, error } = await tempClient().auth.signUp({
@@ -478,8 +480,8 @@ export async function accounts(view) {
         <form id="bf" class="stack">
           <label class="field">Barangay name<input class="input" name="name" required placeholder="e.g. San Antonio"></label>
           <label class="field">BHS name (also the username)<input class="input" name="facility_name" required placeholder="e.g. BHS San Antonio"></label>
-          <label class="field">Password for this BHS<input class="input" name="password" type="text" minlength="6" placeholder="At least 6 characters" autocomplete="off"></label>
-          <p class="muted small">Leave the password blank to add the barangay without a login for now.</p>
+          <label class="field">Password for this BHS<input class="input" name="password" type="text" minlength="6" value="${DEFAULT_PW}" autocomplete="off"></label>
+          <p class="muted small">Default password is <b>${DEFAULT_PW}</b>. The BHS can change it after signing in. Clear the box to add the barangay without a login.</p>
           <button class="btn btn-primary btn-block" type="submit">Add Barangay</button>
         </form>
         <div class="stack-sm">${state.barangays.map((b) => `
@@ -508,11 +510,12 @@ export async function accounts(view) {
     btn.onclick = () => {
       const tr = btn.closest('tr');
       modalForm(`Reset password · ${tr.dataset.name}`,
-        '<label class="field">New password<input class="input" name="pw" type="text" minlength="6" required autocomplete="off"></label>',
+        `<label class="field">New password<input class="input" name="pw" type="text" minlength="6" required autocomplete="off" value="${DEFAULT_PW}"></label>
+         <p class="muted small">Default is <b>${DEFAULT_PW}</b>.</p>`,
         async (fd) => {
           const { error } = await sb.rpc('admin_set_password', { p_id: tr.dataset.user, p_password: fd.pw });
           if (error) { toast(errMsg(error), 'bad'); return false; }
-          toast('Password changed. Tell the BHS their new password.');
+          toast(`Password reset to ${fd.pw}.`);
           return true;
         });
     };
@@ -542,7 +545,7 @@ export async function accounts(view) {
       const b = must(await sb.from('barangays').insert({ name, facility_name: bhs }).select().single());
       if (pw) await createLogin(bhs, pw, b.id);
       await loadRefs();
-      toast(pw ? `Barangay added. Username: ${bhs}` : 'Barangay added.');
+      toast(pw ? `Barangay added. Username: ${bhs} · Password: ${pw}` : 'Barangay added.');
       accounts(view);
     } catch (err) {
       await loadRefs();
@@ -556,12 +559,12 @@ export async function accounts(view) {
       const b = state.barangays.find((x) => x.id === num(btn.dataset.loginB));
       modalForm(`Create login · ${b.facility_name}`, `
         <p class="muted small">Username will be <b>${esc(b.facility_name)}</b>.</p>
-        <label class="field">Password<input class="input" name="pw" type="text" minlength="6" required autocomplete="off"></label>`,
+        <label class="field">Password<input class="input" name="pw" type="text" minlength="6" required autocomplete="off" value="${DEFAULT_PW}"></label>`,
       async (fd) => {
         try {
           await createLogin(b.facility_name, fd.pw, b.id);
         } catch (err) { toast(errMsg(err), 'bad'); return false; }
-        toast(`Login created. Username: ${b.facility_name}`);
+        toast(`Login created. Username: ${b.facility_name} · Password: ${fd.pw}`);
         accounts(view);
         return true;
       });
